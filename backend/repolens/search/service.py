@@ -577,8 +577,8 @@ class SearchService:
                 explanation = []
                 if stronger_before:
                     explanation.append(
-                        f"Comes before {
-                            SearchService._name_files(stronger_before)}, "
+                        "Comes before "
+                        f"{SearchService._name_files(stronger_before)}, "
                         "which it imports, because it is a stronger starting "
                         "point"
                     )
