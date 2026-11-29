@@ -47,8 +47,11 @@ def validate_search_overview(
         overview = SearchOverview.model_validate(payload)
     except ValidationError as error:
         problems = [
-            f"{('.'.join(str(part) for part in item.get('loc', ()) ) or 'answer')}: "
-            f"{item.get('msg', 'invalid value')}."
+            "{}: {}.".format(
+                '.'.join(str(part) for part in item.get('loc', ()) )
+                or 'answer',
+                item.get('msg', 'invalid value'),
+            )
             for item in error.errors()[:_MAX_PROBLEMS]
         ]
         return SearchValidationResult(
