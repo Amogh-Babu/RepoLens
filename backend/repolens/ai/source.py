@@ -90,8 +90,8 @@ def build_raw_url(repo_url: str, sha: str, path: str) -> str:
                       for segment in safe_path.split("/"))
     return (
         f"https://{RAW_HOST}/{urllib.parse.quote(coordinate.owner, safe='')}/"
-        f"{urllib.parse.quote(coordinate.name,
-                              safe='')}/{normalized_sha}/{quoted}"
+        f"{urllib.parse.quote(coordinate.name, safe='')}/"
+        f"{normalized_sha}/{quoted}"
     )
 
 

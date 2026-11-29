@@ -124,8 +124,11 @@ class HttpsArchiveFetcher:
             ) from error
         except urllib.error.URLError as error:
             raise ArchiveDownloadError(
-                message=f"The archive could not be downloaded: {
-                    error.reason}.", hint=_RETRY_HINT, ) from error
+                message=(
+                    f"The archive could not be downloaded: {error.reason}."
+                ),
+                hint=_RETRY_HINT,
+            ) from error
 
     def _check_content_length(self, response: object) -> None:
         """Reject an archive whose declared length is over the cap."""

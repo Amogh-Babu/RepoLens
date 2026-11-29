@@ -187,8 +187,8 @@ def call_structured(
         ) from error
     except openai.NotFoundError as error:
         raise ProviderUnavailableError(
-            f"The AI provider does not offer the configured model '{
-                config.model}'.",
+            f"The AI provider does not offer the configured model "
+            f"'{config.model}'.",
             fallback,
         ) from error
     except openai.OpenAIError as error:

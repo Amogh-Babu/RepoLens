@@ -47,8 +47,7 @@ def validate_search_overview(
         overview = SearchOverview.model_validate(payload)
     except ValidationError as error:
         problems = [
-            f"{'.'.join(str(part) for part in item.get('loc',
-                ())) or 'answer'}: "
+            f"{('.'.join(str(part) for part in item.get('loc', ()) ) or 'answer')}: "
             f"{item.get('msg', 'invalid value')}."
             for item in error.errors()[:_MAX_PROBLEMS]
         ]
@@ -73,8 +72,8 @@ def _check_paths(
     problems = []
     if overview.start_here.path not in allowed:
         problems.append(
-            f"startHere '{
-                overview.start_here.path}' is not one of the listed results."
+            f"startHere '{overview.start_here.path}' is not one of the "
+            "listed results."
         )
     seen = {overview.start_here.path}
     for step in overview.read_next:
@@ -84,8 +83,8 @@ def _check_paths(
             )
         elif step.path in seen:
             problems.append(
-                f"readNext lists '{
-                    step.path}' more than once or repeats startHere."
+                f"readNext lists '{step.path}' more than once or repeats "
+                "startHere."
             )
         seen.add(step.path)
     return problems
@@ -120,8 +119,8 @@ def _check_code_names(
             if missing:
                 reported.add(name)
                 problems.append(
-                    f"The overview mentions `{name}`, but '{
-                        missing[0]}' is not a listed "
+                    f"The overview mentions `{name}`, but '{missing[0]}' is "
+                    "not a listed "
                     "path or symbol of these results."
                 )
     return problems

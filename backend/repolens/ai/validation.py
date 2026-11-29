@@ -122,19 +122,18 @@ def _check_symbols(
                 )
             else:
                 problems.append(
-                    f"keySymbols '{
-                        item.name}' is not defined in this file's syntax tree."
+                    f"keySymbols '{item.name}' is not defined in this "
+                    "file's syntax tree."
                 )
         elif item.line != line:
             problems.append(
-                f"keySymbols '{
-                    item.name}' is defined on line {line}, not line {
-                    item.line}."
+                f"keySymbols '{item.name}' is defined on line {line}, "
+                f"not line {item.line}."
             )
         elif not _inspected(context, line, line):
             problems.append(
-                f"keySymbols '{
-                    item.name}' (line {line}) is outside the inspected source."
+                f"keySymbols '{item.name}' (line {line}) is outside "
+                "the inspected source."
             )
     return problems
 
@@ -152,9 +151,9 @@ def _check_dependencies(
         key = (item.path, item.relationship)
         if key in seen:
             problems.append(
-                f"dependencies lists '{
-                    item.path}' ({
-                    item.relationship}) twice.")
+                f"dependencies lists '{item.path}' "
+                f"({item.relationship}) twice."
+            )
             continue
         seen.add(key)
         if item.path not in allowed[item.relationship]:
@@ -276,9 +275,8 @@ def _check_side_effect_claims(summary: CodeSummary) -> list[str]:
             )
         if item.end_line - item.start_line + 1 > _MAX_SIDE_EFFECT_SPAN:
             problems.append(
-                f"sideEffects range {
-                    item.start_line}-{
-                    item.end_line} is too broad "
+                f"sideEffects range {item.start_line}-{item.end_line} "
+                "is too broad "
                 "to identify a specific operation. Cite a focused range "
                 "of at most 100 lines."
             )
@@ -316,8 +314,8 @@ def _check_code_names(
             if words and missing:
                 reported.add(name)
                 problems.append(
-                    f"The summary mentions `{name}`, but '{
-                        missing[0]}' does not "
+                    f"The summary mentions `{name}`, but '{missing[0]}' "
+                    "does not "
                     "appear in the inspected source."
                 )
     return problems

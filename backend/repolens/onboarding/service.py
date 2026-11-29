@@ -358,8 +358,9 @@ def _feature_areas(
                 "id": paths[0],
                 "name": name,
                 "files": paths,
-                "summary": f"{
-                    len(paths)} files connected by internal imports.",
+                "summary": (
+                    f"{len(paths)} files connected by internal imports."
+                ),
             })
     return sorted(
         areas,
