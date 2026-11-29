@@ -250,7 +250,9 @@ class SearchService:
             limit=limit,
             has_more=offset + len(page_results) < len(ordered),
             matched_paths=tuple(result.path for result in ordered),
-            semantic_status=self._semantic_status(analysis_id, include_semantic),
+            semantic_status=self._semantic_status(
+                analysis_id, include_semantic
+            ),
             test_recommendations=test_recommendations,
         )
 
@@ -437,10 +439,18 @@ class SearchService:
         only import cycles remain, the strongest remaining match goes first.
         """
         results_by_path = {result.path: result for result in ranked}
-        dependents: dict[str, set[str]] = {path: set() for path in results_by_path}
-        prerequisites: dict[str, set[str]] = {path: set() for path in results_by_path}
-        deferred: dict[str, set[str]] = {path: set() for path in results_by_path}
-        deferred_by: dict[str, set[str]] = {path: set() for path in results_by_path}
+        dependents: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        prerequisites: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        deferred: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        deferred_by: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
         semantic_only_scores = semantic_only_scores or {}
         keyword_scores = keyword_scores or {}
 
