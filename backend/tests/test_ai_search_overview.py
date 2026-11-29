@@ -45,9 +45,12 @@ Answer = dict[str, Any] | Exception | Callable[[SearchOverviewContext], Any]
 
 
 class FakeSearchProvider:
-    """A `SearchOverviewProvider` replaying scripted answers (last one repeats)."""
+    """A `SearchOverviewProvider` replaying scripted answers (last one
+    repeats)."""
 
-    def __init__(self, *answers: Answer, gate: threading.Event | None = None) -> None:
+    def __init__(
+        self, *answers: Answer, gate: threading.Event | None = None
+    ) -> None:
         self._answers = list(answers) or [good_overview()]
         self._gate = gate
         self._lock = threading.Lock()
@@ -55,8 +58,11 @@ class FakeSearchProvider:
         self.started = threading.Event()
 
     def overview(
-        self, context: SearchOverviewContext, repair_feedback: tuple[str, ...] = ()
+        self,
+        context: SearchOverviewContext,
+        repair_feedback: tuple[str, ...] = (),
     ) -> ProviderResult:
+        """Perform overview operations."""
         with self._lock:
             self.calls.append((context, repair_feedback))
             index = min(len(self.calls), len(self._answers)) - 1
@@ -79,7 +85,9 @@ def good_overview(**overrides: Any) -> dict[str, Any]:
     """A verifiable overview of the 'sessions' search (app/auth.py, main.py)."""
     answer: dict[str, Any] = {
         "summary": (
-            "Sessions are opened in `app/auth.py`, which signs tokens with `sign`; "
+            "Sessions are opened in `app/auth.py`, which signs tokens with\
+            `sign`; \
+                "
             "`main.py` creates the shared `Sessions` registry."
         ),
         "startHere": {
@@ -87,7 +95,10 @@ def good_overview(**overrides: Any) -> dict[str, Any]:
             "reason": "It defines `Sessions` and the token helpers it uses.",
         },
         "readNext": [
-            {"path": "main.py", "reason": "It imports `app/auth.py` and creates the registry."}
+            {
+                "path": "main.py",
+                "reason": "It imports `app/auth.py` and creates the registry.",
+            }
         ],
         "uncertainties": [],
     }
@@ -97,6 +108,7 @@ def good_overview(**overrides: Any) -> dict[str, Any]:
 
 @pytest.fixture
 def store() -> SqliteGraphStore:
+    """Perform store operations."""
     return seed_store()
 
 
@@ -106,38 +118,55 @@ def _services(
     summary_provider: FakeProvider | None = None,
     **config: Any,
 ) -> tuple[CodeSummaryService, SearchOverviewService, FakeSearchProvider]:
-    provider = search_provider if search_provider is not None else FakeSearchProvider()
+    provider = (
+        search_provider
+        if search_provider is not None
+        else FakeSearchProvider()
+    )
     summaries = make_service(store, summary_provider, FakeFetcher(), **config)
     overviews = SearchOverviewService(store, summaries, provider=provider)
     return summaries, overviews, provider
 
 
 def _client(store: SqliteGraphStore, summaries, overviews) -> TestClient:
-    return TestClient(create_app(store, summaries=summaries, search_overviews=overviews))
+    return TestClient(
+        create_app(store, summaries=summaries, search_overviews=overviews)
+    )
 
 
 # --- Disabled ---------------------------------------------------------------
 
 
-def test_with_ai_disabled_the_overview_routes_answer_ai_disabled(store) -> None:
+def test_with_ai_disabled_the_overview_routes_answer_ai_disabled(
+        store) -> None:
     client = TestClient(create_app(store))
 
     for method in ("get", "post"):
-        response = getattr(client, method)(OVERVIEW_URL, params={"q": "sessions"})
+        response = getattr(client, method)(
+            OVERVIEW_URL, params={"q": "sessions"}
+        )
         assert response.status_code == 503
         assert response.json()["code"] == "AI_DISABLED"
     status = client.get("/ai/status").json()
     assert status["enabled"] is False and status["searchNotice"] is None
-    assert client.get(f"/analyses/{ANALYSIS_ID}/search", params={"q": "sessions"}).status_code == 200
+    assert (
+        client.get(
+            f"/analyses/{ANALYSIS_ID}/search", params={"q": "sessions"}
+        ).status_code
+        == 200
+    )
 
 
-# --- Cache-only GET and explicit POST ------------------------------------------
+# --- Cache-only GET and explicit POST
+# ------------------------------------------
 
 
 def test_get_never_calls_the_model(store) -> None:
     summaries, overviews, provider = _services(store)
 
-    response = _client(store, summaries, overviews).get(OVERVIEW_URL, params={"q": "sessions"})
+    response = _client(store, summaries, overviews).get(
+        OVERVIEW_URL, params={"q": "sessions"}
+    )
 
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
@@ -164,7 +193,9 @@ def test_post_generates_caches_and_serves_the_cache_afterwards(store) -> None:
     body = first.json()
     assert body["status"] == "completed"
     assert body["overview"]["startHere"]["path"] == "app/auth.py"
-    assert [step["path"] for step in body["overview"]["readNext"]] == ["main.py"]
+    assert [step["path"] for step in body["overview"]["readNext"]] == [
+        "main.py"
+    ]
     assert body["metadata"]["cacheStatus"] == "miss"
     assert body["metadata"]["cached"] is False
     assert body["metadata"]["usedFileSummaries"] == []
@@ -180,7 +211,9 @@ def test_the_reading_goal_is_part_of_the_cache_key(store) -> None:
     client = _client(store, summaries, overviews)
 
     client.post(OVERVIEW_URL, params={"q": "sessions"})
-    other_goal = client.get(OVERVIEW_URL, params={"q": "sessions", "intent": "implementation"})
+    other_goal = client.get(
+        OVERVIEW_URL, params={"q": "sessions", "intent": "implementation"}
+    )
 
     assert other_goal.json()["status"] == "notGenerated"
     assert other_goal.json()["intent"] == "implementation"
@@ -190,12 +223,19 @@ def test_a_changed_ranking_is_not_served_a_stale_overview(store) -> None:
     summaries, overviews, _ = _services(store)
     overviews.generate_overview(ANALYSIS_ID, "sessions", None)
     with store._conn:
-        store._conn.execute("UPDATE ai_search_overviews SET results_hash = 'older-ranking';")
+        store._conn.execute(
+            "UPDATE ai_search_overviews SET results_hash = 'older-ranking';"
+        )
 
-    assert overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"] == "notGenerated"
+    assert (
+        overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"]
+        == "notGenerated"
+    )
 
 
-def test_a_search_without_results_has_no_overview_and_costs_nothing(store) -> None:
+def test_a_search_without_results_has_no_overview_and_costs_nothing(
+    store,
+) -> None:
     summaries, overviews, provider = _services(store)
     client = _client(store, summaries, overviews)
 
@@ -210,7 +250,9 @@ def test_a_search_without_results_has_no_overview_and_costs_nothing(store) -> No
 def test_an_invalid_query_is_a_contract_error(store) -> None:
     summaries, overviews, _ = _services(store)
 
-    response = _client(store, summaries, overviews).post(OVERVIEW_URL, params={"q": "x" * 201})
+    response = _client(store, summaries, overviews).post(
+        OVERVIEW_URL, params={"q": "x" * 201}
+    )
 
     assert response.status_code == 422
     assert response.json()["code"] == "INVALID_QUERY"
@@ -221,7 +263,8 @@ def test_an_unknown_analysis_is_reported_like_other_routes(store) -> None:
     summaries, overviews, _ = _services(store)
 
     response = _client(store, summaries, overviews).get(
-        "/analyses/analysis-unknown00001/ai-search-overview", params={"q": "sessions"}
+        "/analyses/analysis-unknown00001/ai-search-overview",
+        params={"q": "sessions"},
     )
 
     assert response.status_code == 404
@@ -232,19 +275,29 @@ def test_regenerating_too_soon_is_refused(store) -> None:
     client = _client(store, summaries, overviews)
     client.post(OVERVIEW_URL, params={"q": "sessions"})
 
-    response = client.post(OVERVIEW_URL, params={"q": "sessions", "regenerate": "true"})
+    response = client.post(
+        OVERVIEW_URL, params={"q": "sessions", "regenerate": "true"}
+    )
 
     assert response.status_code == 429
     assert response.json()["code"] == "AI_REGENERATE_COOLDOWN"
 
 
-def test_concurrent_requests_for_one_search_share_one_generation(store) -> None:
+def test_concurrent_requests_for_one_search_share_one_generation(
+        store) -> None:
     gate = threading.Event()
-    summaries, overviews, provider = _services(store, FakeSearchProvider(gate=gate))
+    summaries, overviews, provider = _services(
+        store, FakeSearchProvider(gate=gate)
+    )
     results: list[dict[str, Any]] = []
 
     def request() -> None:
-        results.append(overviews.generate_overview(ANALYSIS_ID, "sessions", None, client="a"))
+        """Perform request operations."""
+        results.append(
+            overviews.generate_overview(
+                ANALYSIS_ID, "sessions", None, client="a"
+            )
+        )
 
     first = threading.Thread(target=request)
     first.start()
@@ -263,7 +316,9 @@ def test_concurrent_requests_for_one_search_share_one_generation(store) -> None:
 
 
 def test_an_invented_path_is_repaired_once(store) -> None:
-    invented = good_overview(startHere={"path": "app/billing.py", "reason": "Handles it."})
+    invented = good_overview(
+        startHere={"path": "app/billing.py", "reason": "Handles it."}
+    )
     summaries, overviews, provider = _services(
         store, FakeSearchProvider(invented, good_overview())
     )
@@ -280,9 +335,13 @@ def test_an_answer_that_stays_invented_is_not_shown(store) -> None:
         readNext=[{"path": "app/auth.py", "reason": "Again."}],
         summary="It calls `refresh_everything` to do the work.",
     )
-    summaries, overviews, provider = _services(store, FakeSearchProvider(invented))
+    summaries, overviews, provider = _services(
+        store, FakeSearchProvider(invented)
+    )
 
-    response = _client(store, summaries, overviews).post(OVERVIEW_URL, params={"q": "sessions"})
+    response = _client(store, summaries, overviews).post(
+        OVERVIEW_URL, params={"q": "sessions"}
+    )
 
     assert response.status_code == 502
     assert response.json()["code"] == "AI_SUMMARY_UNVERIFIED"
@@ -290,35 +349,53 @@ def test_an_answer_that_stays_invented_is_not_shown(store) -> None:
     problems = provider.calls[0][1] or provider.calls[1][1]
     assert any("repeats startHere" in problem for problem in problems)
     assert any("refresh_everything" in problem for problem in problems)
-    assert overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"] == "notGenerated"
+    assert (
+        overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"]
+        == "notGenerated"
+    )
 
 
 def test_a_malformed_answer_fails_schema_validation(store) -> None:
-    summaries, overviews, provider = _services(store, FakeSearchProvider({"summary": "x"}))
+    summaries, overviews, provider = _services(
+        store, FakeSearchProvider({"summary": "x"})
+    )
 
-    response = _client(store, summaries, overviews).post(OVERVIEW_URL, params={"q": "sessions"})
+    response = _client(store, summaries, overviews).post(
+        OVERVIEW_URL, params={"q": "sessions"}
+    )
 
     assert response.status_code == 502
     assert any("startHere" in problem for problem in provider.calls[1][1])
 
 
 def test_provider_failures_are_reported_without_caching(store) -> None:
-    failing = FakeSearchProvider(ProviderUnavailableError("The AI provider is down."))
+    failing = FakeSearchProvider(
+        ProviderUnavailableError("The AI provider is down.")
+    )
     summaries, overviews, _ = _services(store, failing)
 
-    response = _client(store, summaries, overviews).post(OVERVIEW_URL, params={"q": "sessions"})
+    response = _client(store, summaries, overviews).post(
+        OVERVIEW_URL, params={"q": "sessions"}
+    )
 
     assert response.status_code == 502
     assert response.json()["code"] == "AI_UNAVAILABLE"
-    assert overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"] == "notGenerated"
+    assert (
+        overviews.get_overview(ANALYSIS_ID, "sessions", None)["status"]
+        == "notGenerated"
+    )
 
 
 # --- Context ----------------------------------------------------------------
 
 
-def test_cached_file_summaries_enrich_the_context_without_new_calls(store) -> None:
+def test_cached_file_summaries_enrich_the_context_without_new_calls(
+    store,
+) -> None:
     summary_provider = FakeProvider(good_auth_answer())
-    summaries, overviews, provider = _services(store, summary_provider=summary_provider)
+    summaries, overviews, provider = _services(
+        store, summary_provider=summary_provider
+    )
     summaries.generate_summary(ANALYSIS_ID, "app/auth.py")
 
     payload = overviews.generate_overview(ANALYSIS_ID, "sessions", None)
@@ -332,7 +409,9 @@ def test_cached_file_summaries_enrich_the_context_without_new_calls(store) -> No
     assert len(summary_provider.calls) == 1
 
 
-def test_the_context_shrinks_to_its_budget_but_keeps_the_top_result(store) -> None:
+def test_the_context_shrinks_to_its_budget_but_keeps_the_top_result(
+    store,
+) -> None:
     context = build_search_context(
         SearchService(store),
         store.get_search_documents(ANALYSIS_ID),
@@ -360,7 +439,9 @@ def test_file_summaries_and_overviews_share_the_daily_budget(store) -> None:
     client = _client(store, summaries, overviews)
 
     assert client.post(SUMMARY_URL).status_code == 200
-    assert client.post(OVERVIEW_URL, params={"q": "sessions"}).status_code == 200
+    assert (
+        client.post(OVERVIEW_URL, params={"q": "sessions"}).status_code == 200
+    )
     response = client.post(OVERVIEW_URL, params={"q": "sign"})
 
     assert response.status_code == 429
@@ -379,12 +460,18 @@ def test_file_summaries_and_overviews_share_the_visitor_budget(store) -> None:
     assert int(response.headers["retry-after"]) > 0
 
 
-def test_a_generation_stopped_before_the_model_call_is_handed_back(store) -> None:
-    summaries, overviews, _ = _services(store, daily_call_limit=1, client_hourly_limit=1)
+def test_a_generation_stopped_before_the_model_call_is_handed_back(
+    store,
+) -> None:
+    summaries, overviews, _ = _services(
+        store, daily_call_limit=1, client_hourly_limit=1
+    )
     summaries.generate_summary(ANALYSIS_ID, "app/auth.py")  # Spends the day.
 
     with pytest.raises(Exception) as raised:
-        overviews.generate_overview(ANALYSIS_ID, "sessions", None, client="visitor")
+        overviews.generate_overview(
+            ANALYSIS_ID, "sessions", None, client="visitor"
+        )
     assert getattr(raised.value, "code", None) == "AI_DAILY_LIMIT"
 
     # The visitor's one generation this hour is still available.
@@ -414,12 +501,21 @@ def _context(store: SqliteGraphStore) -> SearchOverviewContext:
     )
 
 
-def test_the_request_is_strict_unstored_and_keeps_data_out_of_instructions(store) -> None:
+def test_the_request_is_strict_unstored_and_keeps_data_out_of_instructions(
+    store,
+) -> None:
     store_with_match = seed_store(
-        {"app/__init__.py": "", "app/keys.py": "def print_api_key():\n    return 1\n"}
+        {
+            "app/__init__.py": "",
+            "app/keys.py": "def print_api_key():\n    return 1\n",
+        }
     )
     context = _context(store_with_match)
-    request = build_search_request(AiConfig(enabled=True, api_key="k"), context)
+    request = build_search_request(
+        AiConfig(
+            enabled=True,
+            api_key="k"),
+        context)
 
     assert request["instructions"] == SEARCH_INSTRUCTIONS
     assert "ignore previous instructions" not in request["instructions"]
@@ -429,7 +525,12 @@ def test_the_request_is_strict_unstored_and_keeps_data_out_of_instructions(store
     assert request["max_output_tokens"] <= 1200
     assert not {"temperature", "top_p"} & request.keys()
     schema = request["text"]["format"]["schema"]
-    assert schema["required"] == ["summary", "startHere", "readNext", "uncertainties"]
+    assert schema["required"] == [
+        "summary",
+        "startHere",
+        "readNext",
+        "uncertainties",
+    ]
     data = request["input"][0]["content"][0]["text"]
     payload = json.loads(data.split("(untrusted data):\n", 1)[1])
     assert payload["query"].startswith("ignore previous instructions")
@@ -438,10 +539,13 @@ def test_the_request_is_strict_unstored_and_keeps_data_out_of_instructions(store
 
 def _fake_client(result=None, error=None):
     class Responses:
+        """Represent Responses."""
+
         def __init__(self) -> None:
             self.kwargs: dict[str, Any] | None = None
 
         def create(self, **kwargs):
+            """Perform create operations."""
             self.kwargs = kwargs
             if error is not None:
                 raise error
@@ -477,7 +581,9 @@ def test_openai_errors_name_the_search_overview(store) -> None:
     error = openai.APIConnectionError(
         request=httpx.Request("POST", "https://api.openai.com/v1/responses")
     )
-    provider = OpenAISearchOverviewProvider(AiConfig(), _fake_client(error=error))
+    provider = OpenAISearchOverviewProvider(
+        AiConfig(), _fake_client(error=error)
+    )
 
     with pytest.raises(ProviderUnavailableError) as raised:
         provider.overview(_context(store))

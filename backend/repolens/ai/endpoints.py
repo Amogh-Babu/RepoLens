@@ -43,6 +43,8 @@ _NO_STORE = {"Cache-Control": "no-store"}
 
 
 class AiUsageResponse(BaseModel):
+    """Represent AiUsageResponse."""
+
     day: str
     modelCalls: int
     inputTokens: int
@@ -57,6 +59,8 @@ class AiUsageResponse(BaseModel):
 
 
 class AiStatusResponse(BaseModel):
+    """Represent AiStatusResponse."""
+
     enabled: bool
     provider: str | None
     model: str | None
@@ -67,6 +71,8 @@ class AiStatusResponse(BaseModel):
 
 
 class KeySymbolResponse(BaseModel):
+    """Represent KeySymbolResponse."""
+
     name: str
     kind: KeySymbolKind
     description: str
@@ -75,12 +81,16 @@ class KeySymbolResponse(BaseModel):
 
 
 class SummaryDependencyResponse(BaseModel):
+    """Represent SummaryDependencyResponse."""
+
     path: str
     relationship: Relationship
     description: str
 
 
 class SideEffectResponse(BaseModel):
+    """Represent SideEffectResponse."""
+
     kind: SideEffectKind
     description: str
     startLine: int
@@ -89,6 +99,8 @@ class SideEffectResponse(BaseModel):
 
 
 class EvidenceResponse(BaseModel):
+    """Represent EvidenceResponse."""
+
     startLine: int
     endLine: int
     description: str
@@ -96,6 +108,8 @@ class EvidenceResponse(BaseModel):
 
 
 class CodeSummaryResponse(BaseModel):
+    """Represent CodeSummaryResponse."""
+
     summary: str
     purpose: str
     responsibilities: list[str]
@@ -108,6 +122,8 @@ class CodeSummaryResponse(BaseModel):
 
 
 class SummaryMetadataResponse(BaseModel):
+    """Represent SummaryMetadataResponse."""
+
     model: str
     promptVersion: str
     schemaVersion: str
@@ -122,6 +138,8 @@ class SummaryMetadataResponse(BaseModel):
 
 
 class FileSummaryResponse(BaseModel):
+    """Represent FileSummaryResponse."""
+
     analysisId: str
     path: str
     sha: str
@@ -131,11 +149,15 @@ class FileSummaryResponse(BaseModel):
 
 
 class ReadingStepResponse(BaseModel):
+    """Represent ReadingStepResponse."""
+
     path: str
     reason: str
 
 
 class SearchOverviewBodyResponse(BaseModel):
+    """Represent SearchOverviewBodyResponse."""
+
     summary: str
     startHere: ReadingStepResponse
     readNext: list[ReadingStepResponse]
@@ -143,6 +165,8 @@ class SearchOverviewBodyResponse(BaseModel):
 
 
 class SearchOverviewMetadataResponse(BaseModel):
+    """Represent SearchOverviewMetadataResponse."""
+
     model: str
     promptVersion: str
     schemaVersion: str
@@ -153,6 +177,8 @@ class SearchOverviewMetadataResponse(BaseModel):
 
 
 class SearchOverviewResponse(BaseModel):
+    """Represent SearchOverviewResponse."""
+
     analysisId: str
     query: str
     intent: SearchIntent | None
@@ -166,7 +192,9 @@ def _error(exc: SummaryError | GraphStoreError) -> JSONResponse:
     retry_after = getattr(exc, "retry_after_seconds", None)
     if retry_after is not None:
         headers["Retry-After"] = str(retry_after)
-    return JSONResponse(status_code=exc.status_code, content=exc.to_dict(), headers=headers)
+    return JSONResponse(
+        status_code=exc.status_code, content=exc.to_dict(), headers=headers
+    )
 
 
 def _client_id(request: Request) -> str:
@@ -191,7 +219,9 @@ def _unexpected(analysis_id: str) -> JSONResponse:
     )
 
 
-def _plain_error(status_code: int, code: str, message: str, hint: str) -> JSONResponse:
+def _plain_error(
+    status_code: int, code: str, message: str, hint: str
+) -> JSONResponse:
     return JSONResponse(
         status_code=status_code,
         content={"code": code, "message": message, "hint": hint},
@@ -220,7 +250,9 @@ def _overview_response(call: Any, analysis_id: str) -> JSONResponse:
             "Re-analyze the repository before searching it.",
         )
     except Exception:
-        _LOGGER.exception("AI search overview failed for analysis %s", analysis_id)
+        _LOGGER.exception(
+            "AI search overview failed for analysis %s", analysis_id
+        )
         return _plain_error(
             500,
             "AI_SUMMARY_FAILED",
@@ -245,9 +277,11 @@ def create_ai_router(
     @router.get(
         "/ai/status",
         response_model=AiStatusResponse,
-        summary="Report whether AI file summaries are enabled, and today's usage",
+        summary="Report whether AI file summaries are enabled, and today's \
+            usage",
     )
     def ai_status() -> Any:
+        """Perform ai status operations."""
         status = service.status()
         status["searchNotice"] = overviews.notice()
         return JSONResponse(content=status, headers=_NO_STORE)
@@ -258,6 +292,7 @@ def create_ai_router(
         summary="Get the cached AI summary of a file, without generating one",
     )
     def read_summary(analysis_id: AnalysisIdPath, file_path: str) -> Any:
+        """Perform read summary operations."""
         try:
             payload = service.get_summary(analysis_id, file_path)
         except (SummaryError, GraphStoreError) as exc:
@@ -269,7 +304,9 @@ def create_ai_router(
     @router.post(
         "/analyses/{analysis_id}/ai-summaries/{file_path:path}",
         response_model=FileSummaryResponse,
-        summary="Return the cached AI summary of a file, or generate and verify one",
+        summary="Return the cached AI summary of a file, or generate and\
+        verify \
+            one",
     )
     def create_summary(
         request: Request,
@@ -277,6 +314,7 @@ def create_ai_router(
         file_path: str,
         regenerate: bool = Query(default=False),
     ) -> Any:
+        """Perform create summary operations."""
         try:
             payload = service.generate_summary(
                 analysis_id,
@@ -293,13 +331,15 @@ def create_ai_router(
     @router.get(
         "/analyses/{analysis_id}/ai-search-overview",
         response_model=SearchOverviewResponse,
-        summary="Get the cached AI overview of a search's top results, without generating one",
+        summary="Get the cached AI overview of a search's top results, without \
+            generating one",
     )
     def read_search_overview(
         analysis_id: AnalysisIdPath,
         q: str,
         intent: SearchIntent | None = None,
     ) -> Any:
+        """Perform read search overview operations."""
         return _overview_response(
             lambda: overviews.get_overview(analysis_id, q, intent), analysis_id
         )
@@ -307,7 +347,9 @@ def create_ai_router(
     @router.post(
         "/analyses/{analysis_id}/ai-search-overview",
         response_model=SearchOverviewResponse,
-        summary="Return the cached AI overview of a search, or generate and verify one",
+        summary="Return the cached AI overview of a search, or generate and\
+        verify \
+            one",
     )
     def create_search_overview(
         request: Request,
@@ -316,6 +358,7 @@ def create_ai_router(
         intent: SearchIntent | None = None,
         regenerate: bool = Query(default=False),
     ) -> Any:
+        """Perform create search overview operations."""
         return _overview_response(
             lambda: overviews.generate_overview(
                 analysis_id,

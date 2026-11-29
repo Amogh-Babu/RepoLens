@@ -54,9 +54,17 @@ def build_context(
     verify_same_commit(detail, parsed)
     lines = source.splitlines()
     line_count = len(lines)
-    spans = _logical_units(source, line_count) if parsed.parsed else _line_units(line_count)
+    spans = (
+        _logical_units(source, line_count)
+        if parsed.parsed
+        else _line_units(line_count)
+    )
     inspected = _select_spans(lines, spans, max_input_chars)
-    coverage: Coverage = "complete" if inspected == ((1, line_count),) or line_count == 0 else "partial"
+    coverage: Coverage = (
+        "complete"
+        if inspected == ((1, line_count),) or line_count == 0
+        else "partial"
+    )
     if line_count == 0:
         inspected = ()
 
@@ -93,13 +101,19 @@ def verify_same_commit(detail: FileDetail, parsed: ParsedFile) -> None:
     """
     if parsed.line_count != detail.line_count or parsed.parsed != detail.parsed:
         raise SourceMismatchError()
-    stored = {(symbol.name, symbol.kind, symbol.line) for symbol in detail.symbols}
-    fresh = {(symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols}
+    stored = {
+        (symbol.name, symbol.kind, symbol.line) for symbol in detail.symbols
+    }
+    fresh = {
+        (symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols
+    }
     if stored != fresh:
         raise SourceMismatchError()
 
 
-def _context_symbols(parsed: ParsedFile, source: str) -> tuple[ContextSymbol, ...]:
+def _context_symbols(
+    parsed: ParsedFile, source: str
+) -> tuple[ContextSymbol, ...]:
     """Return top-level symbols and class members with their end lines."""
     if not parsed.parsed:
         return ()
@@ -118,7 +132,9 @@ def _context_symbols(parsed: ParsedFile, source: str) -> tuple[ContextSymbol, ..
             name=f"{member.owner}.{member.name}",
             kind=member.kind,
             line=member.line,
-            end_line=ends.get((f"{member.owner}.{member.name}", member.line), member.line),
+            end_line=ends.get(
+                (f"{member.owner}.{member.name}", member.line), member.line
+            ),
         )
         for member in parsed.members
     )
@@ -130,7 +146,9 @@ def _definition_ends(source: str) -> dict[tuple[str, int], int]:
     tree = ast.parse(source)
     ends: dict[tuple[str, int], int] = {}
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+        ):
             ends[(node.name, node.lineno)] = node.end_lineno or node.lineno
         if isinstance(node, ast.ClassDef):
             for child in node.body:
@@ -145,7 +163,9 @@ def _node_start(node: ast.stmt) -> int:
     return min([node.lineno, *(item.lineno for item in decorators)])
 
 
-def _covering_spans(nodes: Iterable[ast.stmt], first: int, last: int) -> list[Span]:
+def _covering_spans(
+    nodes: Iterable[ast.stmt], first: int, last: int
+) -> list[Span]:
     """Split [first, last] into spans, one per node, attaching gaps forward.
 
     Comments and blank lines before a definition travel with it, and any
@@ -180,10 +200,14 @@ def _logical_units(source: str, line_count: int) -> list[list[Span]]:
     tree = ast.parse(source)
     units: list[list[Span]] = []
     # Top-level statements never overlap, so there is one span per statement.
-    for span, node in zip(_covering_spans(tree.body, 1, line_count), tree.body):
+    for span, node in zip(
+            _covering_spans(
+            tree.body, 1, line_count), tree.body):
         if isinstance(node, ast.ClassDef) and node.body:
             header_end = _node_start(node.body[0]) - 1
-            members = _covering_spans(node.body, max(span[0], header_end + 1), span[1])
+            members = _covering_spans(
+                node.body, max(span[0], header_end + 1), span[1]
+            )
             header = [(span[0], header_end)] if header_end >= span[0] else []
             units.append([span, *header, *members])
         else:
@@ -200,7 +224,7 @@ def _line_units(line_count: int) -> list[list[Span]]:
 
 def _cost(lines: list[str], span: Span) -> int:
     start, end = span
-    return len(number_lines("\n".join(lines[start - 1 : end]), start)) + 1
+    return len(number_lines("\n".join(lines[start - 1: end]), start)) + 1
 
 
 def _select_spans(
@@ -219,7 +243,8 @@ def _select_spans(
     remaining = budget
     for unit in units:
         whole, *parts = unit
-        for candidate in [whole] if _cost(lines, whole) <= remaining else parts:
+        for candidate in [whole] if _cost(
+                lines, whole) <= remaining else parts:
             cost = _cost(lines, candidate)
             if cost <= remaining:
                 chosen.append(candidate)
@@ -250,8 +275,10 @@ def _render(lines: list[str], spans: tuple[Span, ...], line_count: int) -> str:
     cursor = 1
     for start, end in spans:
         if start > cursor:
-            blocks.append(f"[lines {cursor}-{start - 1} omitted: not inspected]")
-        blocks.append(number_lines("\n".join(lines[start - 1 : end]), start))
+            blocks.append(
+                f"[lines {cursor}-{start - 1} omitted: not inspected]"
+            )
+        blocks.append(number_lines("\n".join(lines[start - 1: end]), start))
         cursor = end + 1
     if cursor <= line_count:
         blocks.append(f"[lines {cursor}-{line_count} omitted: not inspected]")

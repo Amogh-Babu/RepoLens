@@ -6,13 +6,16 @@ from repolens.search.embedding import ChunkVectors, Embedding
 
 
 class AnalysisUnavailableError(LookupError):
-    """Raised when an analysis is missing or has expired from the search index."""
+    """Raised when an analysis is missing or has expired from the search
+    index."""
 
 
 class SearchIndex(Protocol):
     """Read normalized searchable records for one analyzed repository."""
 
-    def get_search_documents(self, analysis_id: str) -> Iterable[SearchDocument]:
+    def get_search_documents(
+        self, analysis_id: str
+    ) -> Iterable[SearchDocument]:
         """Return records belonging only to the requested analysis."""
         ...
 

@@ -37,7 +37,11 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from repolens.analysis import AnalysisService, classify_imports, to_analyzed_files
+from repolens.analysis import (
+    AnalysisService,
+    classify_imports,
+    to_analyzed_files,
+)
 
 
 BENCHMARK_ROOT = Path(__file__).parent
@@ -70,7 +74,11 @@ class Miss:
 
     def describe(self) -> str:
         """Render the miss as one line for the report."""
-        want = "no such reference" if self.expected is None else render(self.expected)
+        want = (
+            "no such reference"
+            if self.expected is None
+            else render(self.expected)
+        )
         got = "nothing" if self.actual is None else render(self.actual)
         return f"{self.path}: {self.raw_name} -- want {want}, got {got}"
 
@@ -118,7 +126,9 @@ class Measurement:
             title="overall",
             labeled=sum(score.labeled for score in self.scores),
             correct=sum(score.correct for score in self.scores),
-            labeled_unresolved=sum(score.labeled_unresolved for score in self.scores),
+            labeled_unresolved=sum(
+                score.labeled_unresolved for score in self.scores
+            ),
             classified=sum(score.classified for score in self.scores),
             classified_unresolved=sum(
                 score.classified_unresolved for score in self.scores
@@ -177,10 +187,12 @@ def score_layout(layout: str) -> LayoutScore:
     actual = actual_classifications(layout)
 
     mislabeled = tuple(
-        Miss(layout, path, raw_name, classification, actual.get((path, raw_name)))
-        for (path, raw_name), classification in sorted(expected.items())
-        if actual.get((path, raw_name)) != classification
-    )
+        Miss(
+            layout, path, raw_name, classification, actual.get(
+                (path, raw_name))) for (
+            path, raw_name), classification in sorted(
+                    expected.items()) if actual.get(
+                        (path, raw_name)) != classification)
     unlabeled = tuple(
         Miss(layout, path, raw_name, None, classification)
         for (path, raw_name), classification in sorted(actual.items())
@@ -201,7 +213,8 @@ def score_layout(layout: str) -> LayoutScore:
 
 def measure() -> Measurement:
     """Score every fixture layout."""
-    return Measurement(tuple(score_layout(layout) for layout in layout_names()))
+    return Measurement(tuple(score_layout(layout)
+                       for layout in layout_names()))
 
 
 def to_record(measurement: Measurement) -> dict:
@@ -230,7 +243,9 @@ def load_record(record_path: Path = RECORD_PATH) -> dict:
     return json.loads(record_path.read_text(encoding="utf-8"))
 
 
-def write_record(measurement: Measurement, record_path: Path = RECORD_PATH) -> None:
+def write_record(
+    measurement: Measurement, record_path: Path = RECORD_PATH
+) -> None:
     """Overwrite the recorded measurement with a fresh one."""
     record_path.write_text(
         json.dumps(to_record(measurement), indent=2) + "\n", encoding="utf-8"
@@ -258,7 +273,8 @@ def format_report(measurement: Measurement) -> str:
     lines.extend(["", f"Misses ({len(measurement.misses)}):"])
     if measurement.misses:
         lines.extend(
-            f"  [{miss.layout}] {miss.describe()}" for miss in measurement.misses
+            f"  [{miss.layout}] {miss.describe()}"
+            for miss in measurement.misses
         )
     else:
         lines.append("  none")
@@ -271,7 +287,8 @@ def count_unresolved(classifications: Iterable[Classification]) -> int:
 
 
 def percent(part: int, whole: int) -> float:
-    """Return `part` as a percentage of `whole`, and 100.0 for an empty whole."""
+    """Return `part` as a percentage of `whole`, and 100.0 for an empty
+    whole."""
     return 100.0 if whole == 0 else 100.0 * part / whole
 
 
@@ -284,7 +301,9 @@ def render(classification: Classification) -> str:
 def _report_row(score: LayoutScore) -> str:
     """Render one layout's counts and percentages as a table row."""
     correct = f"{score.correct} ({score.percent_correct:.1f}%)"
-    unresolved = f"{score.classified_unresolved} ({score.percent_unresolved:.1f}%)"
+    unresolved = (
+        f"{score.classified_unresolved} ({score.percent_unresolved:.1f}%)"
+    )
     return (
         f"{score.title:<28}{score.labeled:>6}{correct:>16}"
         f"{unresolved:>16}{score.labeled_unresolved:>16}"
@@ -305,7 +324,9 @@ def _score_record(score: LayoutScore) -> dict:
     }
 
 
-def _classification_record(classification: Classification | None) -> dict | None:
+def _classification_record(
+    classification: Classification | None,
+) -> dict | None:
     """Describe one side of a miss as JSON, or None when there is no record."""
     if classification is None:
         return None

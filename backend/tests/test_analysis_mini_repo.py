@@ -63,7 +63,8 @@ EXPECTED_SYMBOLS: dict[str, list[tuple[str, str]]] = {
 def test_every_python_file_in_the_fixture_is_analyzed() -> None:
     analysis = analyze_fixture()
     source_paths = {
-        path.relative_to(FIXTURE_ROOT).as_posix() for path in FIXTURE_ROOT.rglob("*.py")
+        path.relative_to(FIXTURE_ROOT).as_posix()
+        for path in FIXTURE_ROOT.rglob("*.py")
     }
 
     assert {parsed.path for parsed in analysis.files} == source_paths
@@ -116,18 +117,25 @@ def test_conditional_module_level_declarations_are_reported() -> None:
         if "json" in imported.raw_name
     ]
     assert json_imports == ["ujson", "json"]
-    # The typing-only import, merged with the same module imported in a function.
+    # The typing-only import, merged with the same module imported in a
+    # function.
     type_checking_import = next(
-        imported for imported in compat.imports if imported.raw_name == "app.config"
+        imported
+        for imported in compat.imports
+        if imported.raw_name == "app.config"
     )
     assert type_checking_import.symbols == ("Settings",)
     assert type_checking_import.line == 7
 
     declared = {symbol.name: symbol.kind for symbol in compat.symbols}
-    assert declared["SettingsLike"] == "class"  # declared under if TYPE_CHECKING
-    assert declared["LEGACY_JSON"] == "variable"  # declared in an except handler
-    assert declared["DEFAULT_ENCODING"] == "variable"  # version-gated assignment
-    assert declared["cache_directory"] == "function"  # defined in both branches
+    # declared under if TYPE_CHECKING
+    assert declared["SettingsLike"] == "class"
+    # declared in an except handler
+    assert declared["LEGACY_JSON"] == "variable"
+    # version-gated assignment
+    assert declared["DEFAULT_ENCODING"] == "variable"
+    # defined in both branches
+    assert declared["cache_directory"] == "function"
     assert "encode" not in declared  # a method, not a module-level symbol
 
 
@@ -150,7 +158,7 @@ def test_analyzing_the_fixture_does_not_import_its_modules() -> None:
     assert str(FIXTURE_ROOT) not in sys.path
 
 
-def test_the_search_fixture_repository_also_parses_into_imports_and_symbols() -> None:
+def test_search_fixture_parses_imports_and_symbols() -> None:
     search_repo_root = FIXTURE_ROOT.parent / "search_mini_repo"
 
     analysis = AnalysisService().analyze_repository(search_repo_root)

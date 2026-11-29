@@ -113,7 +113,9 @@ def _windows_memory_counters() -> tuple[int, int]:
         wintypes.DWORD,
     ]
     get_memory_info.restype = wintypes.BOOL
-    if not get_memory_info(get_current_process(), ctypes.byref(counters), counters.cb):
+    if not get_memory_info(
+        get_current_process(), ctypes.byref(counters), counters.cb
+    ):
         raise OSError(ctypes.get_last_error(), "GetProcessMemoryInfo failed")
     return int(counters.PeakWorkingSetSize), int(counters.WorkingSetSize)
 
@@ -122,7 +124,9 @@ class _RssSampler:
     """Track the highest current RSS seen during each stage."""
 
     def __init__(
-        self, interval_seconds: float = 0.2, abort_above_bytes: int | None = None
+        self,
+        interval_seconds: float = 0.2,
+        abort_above_bytes: int | None = None,
     ) -> None:
         self._interval = interval_seconds
         self._abort_above = abort_above_bytes
@@ -155,7 +159,9 @@ class _RssSampler:
 
     def _record(self) -> None:
         rss = current_rss_bytes()
-        self._stage_peaks[self._stage] = max(self._stage_peaks.get(self._stage, 0), rss)
+        self._stage_peaks[self._stage] = max(
+            self._stage_peaks.get(self._stage, 0), rss
+        )
         if self._abort_above is not None and rss > self._abort_above:
             # Stop before the machine starts swapping; the numbers so far are
             # the result.
@@ -185,7 +191,11 @@ class _RssSampler:
 class _ProfiledStore(SqliteGraphStore):
     """A graph store that reports each stage change to an `_RssSampler`."""
 
-    def __init__(self, sampler: _RssSampler, *args: Any, **kwargs: Any) -> None:
+    def __init__(
+            self,
+            sampler: _RssSampler,
+            *args: Any,
+            **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._sampler = sampler
         self.stage_started: dict[str, float] = {}
@@ -225,7 +235,9 @@ def profile(
         for query in queries:
             search_started = time.perf_counter()
             service.search(analysis_id, query)
-            search_seconds.append(round(time.perf_counter() - search_started, 3))
+            search_seconds.append(
+                round(time.perf_counter() - search_started, 3)
+            )
     sampler.enter("done")
     sampler.stop()
 
@@ -240,12 +252,15 @@ def profile(
         "searchSeconds": search_seconds,
         "peakRssMiB": round(peak_rss_bytes() / _MIB),
         "stagePeakRssMiB": {
-            stage: round(value / _MIB) for stage, value in sampler.stage_peaks().items()
+            stage: round(value / _MIB)
+            for stage, value in sampler.stage_peaks().items()
         },
     }
 
 
-def _stage_durations(started: dict[str, float], finished: float) -> dict[str, float]:
+def _stage_durations(
+    started: dict[str, float], finished: float
+) -> dict[str, float]:
     ordered = sorted(started.items(), key=lambda item: item[1])
     durations = {}
     for index, (stage, start) in enumerate(ordered):
@@ -272,13 +287,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Stop the run if resident memory passes this many MiB.",
     )
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(name)s %(message)s"
+    )
 
     queries = tuple(
         _DEFAULT_QUERIES[index % len(_DEFAULT_QUERIES)]
         for index in range(args.searches)
     )
-    result = profile(args.repo_url, args.ref, queries, args.db, args.abort_above_mib)
+    result = profile(
+        args.repo_url, args.ref, queries, args.db, args.abort_above_mib
+    )
     print(json.dumps(result, indent=2))
     return 0 if result["status"] == "completed" else 1
 

@@ -44,13 +44,17 @@ def test_parsed_files_convert_to_storable_analyzed_files() -> None:
     assert analyzed.parsed is True
     assert analyzed.line_count == config.line_count
     assert analyzed.module == ""
-    assert [(symbol.name, symbol.kind, symbol.line) for symbol in analyzed.symbols] == [
+    assert [
+        (symbol.name, symbol.kind, symbol.line) for symbol in analyzed.symbols
+    ] == [
         ("DEFAULT_TIMEOUT", "variable", 5),
         ("RETRY_LIMIT", "variable", 6),
         ("BACKOFF_SECONDS", "variable", 6),
         ("Settings", "class", 10),
     ]
-    assert [(imported.raw_name, imported.kind) for imported in analyzed.imports] == [
+    assert [
+        (imported.raw_name, imported.kind) for imported in analyzed.imports
+    ] == [
         ("dataclasses", "unresolved"),
     ]
 
@@ -114,13 +118,17 @@ def test_search_finds_analyzed_files_by_symbol_and_import_name() -> None:
     service = SearchService(_saved_store())
 
     by_symbol = service.search("analysis-1", "InvoiceCalculator")
-    assert "app/services/billing.py" in [result.path for result in by_symbol.results]
+    assert "app/services/billing.py" in [
+        result.path for result in by_symbol.results
+    ]
 
     by_import = service.search("analysis-1", "dataclasses")
     assert [result.path for result in by_import.results] == ["app/config.py"]
 
 
-def test_storable_imports_keep_the_names_and_depth_the_classifier_needs() -> None:
+def test_storable_imports_keep_the_names_and_depth_the_classifier_needs() -> (
+    None
+):
     """`from . import config` must stay resolvable after conversion.
 
     `raw_name` alone collapses `from . import config` to `"."` and
@@ -190,6 +198,9 @@ def test_classifier_metadata_is_in_memory_only_and_not_persisted() -> None:
     """
     detail = _saved_store().get_file("analysis-1", "app/__init__.py")
 
-    assert [imported.raw_name for imported in detail.imports] == [".", ".services"]
+    assert [imported.raw_name for imported in detail.imports] == [
+        ".",
+        ".services",
+    ]
     assert [imported.level for imported in detail.imports] == [0, 0]
     assert [imported.symbols for imported in detail.imports] == [(), ()]

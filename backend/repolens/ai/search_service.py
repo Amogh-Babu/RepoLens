@@ -60,10 +60,10 @@ from repolens.search.service import SearchIntent
 _LOGGER = logging.getLogger(__name__)
 
 SEARCH_NOTICE = (
-    "Generating an overview sends the file names, symbol names, docstring lines "
+    "Generating an overview sends the file names, symbol names, docstring \
+        lines "
     "and cached AI file summaries of these search results to the configured AI "
-    "provider ({provider}). No source code is sent."
-)
+    "provider ({provider}). No source code is sent.")
 
 
 def _today(now: float) -> str:
@@ -105,7 +105,11 @@ class SearchOverviewService:
         self._config = summaries.config
         self._gate = summaries.gate
         self._clock: Callable[[], float] = self._gate.clock
-        self._search = search_service if search_service is not None else SearchService(store)
+        self._search = (
+            search_service
+            if search_service is not None
+            else SearchService(store)
+        )
         self._provider = provider
         if self._provider is None and summaries.active:
             self._provider = OpenAISearchOverviewProvider(self._config)
@@ -114,6 +118,7 @@ class SearchOverviewService:
 
     @property
     def active(self) -> bool:
+        """Perform active operations."""
         return self._summaries.active and self._provider is not None
 
     def notice(self) -> str | None:
@@ -137,7 +142,9 @@ class SearchOverviewService:
         row = self._cached_row(analysis_id, context)
         if row is None:
             return self._empty(analysis_id, context, "notGenerated")
-        return self._payload(analysis_id, context, row, cached=True, cache_status="hit")
+        return self._payload(
+            analysis_id, context, row, cached=True, cache_status="hit"
+        )
 
     def generate_overview(
         self,
@@ -168,14 +175,23 @@ class SearchOverviewService:
         row = self._cached_row(analysis_id, context)
         if row is not None and not regenerate:
             self._store.record_ai_usage(day, cache_hits=1)
-            return self._payload(analysis_id, context, row, cached=True, cache_status="hit")
+            return self._payload(
+                analysis_id, context, row, cached=True, cache_status="hit"
+            )
         if row is not None:
             elapsed = self._clock() - float(row["created_at"])
             cooldown = self._config.regenerate_cooldown_seconds
             if elapsed < cooldown:
-                raise RegenerateCooldownError(max(1, int(cooldown - elapsed + 0.999)))
+                raise RegenerateCooldownError(
+                    max(1, int(cooldown - elapsed + 0.999))
+                )
 
-        key = (analysis_id, context.query_norm, context.intent or "", context.results_hash)
+        key = (
+            analysis_id,
+            context.query_norm,
+            context.intent or "",
+            context.results_hash,
+        )
         ticket: float | None = None
         with self._inflight_lock:
             pending = self._inflight.get(key)
@@ -189,6 +205,7 @@ class SearchOverviewService:
         called_model = False
 
         def note_model_call() -> None:
+            """Perform note model call operations."""
             nonlocal called_model
             called_model = True
 
@@ -229,15 +246,16 @@ class SearchOverviewService:
 
     def _wait_for(self, pending: "Future[dict[str, Any]]") -> dict[str, Any]:
         limit = (
-            (self._config.timeout_seconds + 5.0) * MAX_ATTEMPTS
-            + self._gate.slot_wait_seconds
-        )
+            self._config.timeout_seconds + 5.0
+        ) * MAX_ATTEMPTS + self._gate.slot_wait_seconds
         try:
             return pending.result(timeout=limit)
         except FutureTimeoutError:
             raise SummaryBusyError() from None
 
-    def _cached_row(self, analysis_id: str, context: SearchOverviewContext) -> Any:
+    def _cached_row(
+        self, analysis_id: str, context: SearchOverviewContext
+    ) -> Any:
         return self._store.get_ai_search_overview(
             analysis_id,
             query_norm=context.query_norm,
@@ -258,10 +276,15 @@ class SearchOverviewService:
     ) -> dict[str, Any]:
         day = _today(self._clock())
         self._store.record_ai_usage(day, cache_misses=1)
-        if self._store.get_ai_usage(day)["calls"] >= self._config.daily_call_limit:
+        if (
+            self._store.get_ai_usage(day)["calls"]
+            >= self._config.daily_call_limit
+        ):
             raise DailyLimitError()
         with self._gate.slot():
-            overview = self._call_and_verify(analysis_id, context, day, on_model_call)
+            overview = self._call_and_verify(
+                analysis_id, context, day, on_model_call
+            )
         row = self._store.save_ai_search_overview(
             analysis_id,
             query_norm=context.query_norm,
@@ -274,7 +297,9 @@ class SearchOverviewService:
             overview_json=overview.model_dump_json(by_alias=True),
             created_at=self._clock(),
         )
-        return self._payload(analysis_id, context, row, cached=False, cache_status=cache_status)
+        return self._payload(
+            analysis_id, context, row, cached=False, cache_status=cache_status
+        )
 
     def _call_and_verify(
         self,
@@ -283,7 +308,8 @@ class SearchOverviewService:
         day: str,
         on_model_call: Callable[[], None],
     ) -> SearchOverview:
-        """Call the model, verify, and repair once; return a verified overview."""
+        """Call the model, verify, and repair once; return a verified
+        overview."""
         assert self._provider is not None
         feedback: tuple[str, ...] = ()
         for attempt in range(1, MAX_ATTEMPTS + 1):
@@ -296,7 +322,9 @@ class SearchOverviewService:
             except (ProviderTimeoutError, ProviderUnavailableError):
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.warning(
-                    "AI search overview provider call failed: analysis=%s attempt=%d",
+                    "AI search overview provider call failed: analysis=%s\
+                    attempt=%\
+                        d",
                     analysis_id,
                     attempt,
                 )
@@ -306,12 +334,14 @@ class SearchOverviewService:
             except Exception:
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.exception(
-                    "AI search overview provider raised unexpectedly: analysis=%s",
+                    "AI search overview provider raised unexpectedly:\
+                    analysis=%\
+                        s",
                     analysis_id,
                 )
                 raise ProviderUnavailableError(
-                    f"The AI provider could not {SEARCH_TASK}.", SEARCH_FALLBACK
-                ) from None
+                    f"The AI provider could not {SEARCH_TASK}.",
+                    SEARCH_FALLBACK) from None
             latency_ms = int((time.monotonic() - started) * 1000)
             usage = result.usage
             self._store.record_ai_usage(
@@ -376,6 +406,8 @@ class SearchOverviewService:
                 "generatedAt": _iso(float(row["created_at"])),
                 "cached": cached,
                 "cacheStatus": cache_status,
-                "usedFileSummaries": json.loads(str(row["used_file_summaries"])),
+                "usedFileSummaries": json.loads(
+                    str(row["used_file_summaries"])
+                ),
             },
         }

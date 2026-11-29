@@ -34,7 +34,8 @@ class ArchiveFetcher(Protocol):
 class RepoSource(Protocol):
     """Produce an on-disk snapshot of a repository pinned to one commit."""
 
-    def fetch_snapshot(self, repo_url: str, sha: str, destination: Path) -> Snapshot:
+    def fetch_snapshot(self, repo_url: str, sha: str,
+                       destination: Path) -> Snapshot:
         """Download and extract the repository at sha into destination."""
         ...
 
@@ -46,18 +47,18 @@ class FileFilter(Protocol):
     generated, and oversized files never reach an analyzer.
     """
 
-    def exclusion_for(
-        self, path: str, size_bytes: int | None = None
-    ) -> FileExclusion | None:
+    def exclusion_for(self,
+                      path: str,
+                      size_bytes: int | None = None) -> FileExclusion | None:
         """Return why the file at path is not analyzed, or None when it is."""
         ...
 
     def directory_exclusion_for(self, path: str) -> FileExclusion | None:
-        """Return why the directory at path is not analyzed, or None when it is."""
+        """Return why the directory at path is not analyzed, or None
+        when it is."""
         ...
 
-    def require_repository_within_limits(
-        self, analyzable_count: int, analyzable_bytes: int
-    ) -> None:
+    def require_repository_within_limits(self, analyzable_count: int,
+                                         analyzable_bytes: int) -> None:
         """Raise RepositoryTooLargeError once the kept files pass a repo cap."""
         ...

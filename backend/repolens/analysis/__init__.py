@@ -62,3 +62,28 @@ __all__ = [
     "to_analyzed_file",
     "to_analyzed_files",
 ]
+
+_imported_names = (
+    to_analysis_counts,
+    to_analyzed_file,
+    to_analyzed_files,
+    MODULE_SUFFIXES,
+    PACKAGE_MARKER_NAMES,
+    ImportClassifier,
+    classify_imports,
+    ImportForm,
+    ParsedComment,
+    ParsedFile,
+    ParsedImport,
+    ParsedMember,
+    ParsedSymbol,
+    ParseError,
+    RepositoryAnalysis,
+    LanguageAnalyzer,
+    PYTHON_FILE_EXTENSIONS,
+    PYTHON_LANGUAGE,
+    PythonAnalyzer,
+    SKIPPED_DIRECTORY_NAMES,
+    AnalysisService,
+    UnsupportedFileError,
+)

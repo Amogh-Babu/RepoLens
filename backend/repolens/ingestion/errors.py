@@ -54,10 +54,8 @@ class UnsupportedHostError(InvalidRepoUrlError):
         super().__init__(
             code="UNSUPPORTED_HOST",
             message=f"Only GitHub repositories are supported, not '{host}'.",
-            hint=(
-                "Use a public GitHub repository URL: "
-                "https://github.com/<owner>/<repo>."
-            ),
+            hint=("Use a public GitHub repository URL: "
+                  "https://github.com/<owner>/<repo>."),
         )
 
 
@@ -70,8 +68,7 @@ class InvalidCommitShaError(IngestionError):
             message="A full 40-character commit SHA is required.",
             hint=(
                 "Resolve branches and tags to a commit SHA before downloading, "
-                "so the snapshot is reproducible."
-            ),
+                "so the snapshot is reproducible."),
             status_code=400,
         )
         self.raw_sha = raw_sha
@@ -179,7 +176,8 @@ class ArchiveTooLargeError(IngestionError):
 
 
 class ArchiveFormatError(IngestionError):
-    """Raised when the downloaded bytes are not a readable, non-empty archive."""
+    """Raised when the downloaded bytes are not a readable, non-empty
+    archive."""
 
     def __init__(self, message: str) -> None:
         super().__init__(
@@ -231,10 +229,8 @@ class FileTooLargeError(IngestionError):
     def __init__(self, path: str, size_bytes: int, max_bytes: int) -> None:
         super().__init__(
             code="FILE_TOO_LARGE",
-            message=(
-                f"'{path}' is {size_bytes} bytes, more than the "
-                f"{max_bytes} byte per-file limit."
-            ),
+            message=(f"'{path}' is {size_bytes} bytes, more than the "
+                     f"{max_bytes} byte per-file limit."),
             hint="Large data and generated files are not analyzed.",
             status_code=413,
         )

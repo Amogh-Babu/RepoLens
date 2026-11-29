@@ -1,4 +1,5 @@
-"""Integration tests connecting SqliteGraphStore to SearchService and the HTTP search API (#29)."""
+"""Integration tests connecting SqliteGraphStore to SearchService and
+the HTTP search API (#29)."""
 
 import json
 from pathlib import Path
@@ -19,7 +20,9 @@ from repolens.graph import (
 from repolens.search import AnalysisUnavailableError, SearchService
 
 
-_FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "search_mini_repo"
+_FIXTURE_ROOT = (
+    Path(__file__).resolve().parent / "fixtures" / "search_mini_repo"
+)
 
 
 def _seed_mini_repo_in_graph_store(store: SqliteGraphStore) -> str:
@@ -29,7 +32,9 @@ def _seed_mini_repo_in_graph_store(store: SqliteGraphStore) -> str:
     analysis_id: str = data["analysis_id"]
 
     ref_to_target = {
-        "app.authentication.service.login_user": "app/authentication/service.py",
+        "app.authentication.service.login_user": (
+            "app/authentication/service.py"
+        ),
         "app.users.repository.find_account": "app/users/repository.py",
     }
 
@@ -73,7 +78,9 @@ def _seed_mini_repo_in_graph_store(store: SqliteGraphStore) -> str:
     return analysis_id
 
 
-def test_graph_store_satisfies_search_index_and_matches_reference_cases() -> None:
+def test_graph_store_satisfies_search_index_and_matches_reference_cases() -> (
+    None
+):
     store = SqliteGraphStore()
     analysis_id = _seed_mini_repo_in_graph_store(store)
     service = SearchService(store)
@@ -86,7 +93,9 @@ def test_graph_store_satisfies_search_index_and_matches_reference_cases() -> Non
         assert [item.path for item in page.results] == case["expected_paths"]
 
 
-def test_graph_store_raises_analysis_unavailable_for_missing_or_expired() -> None:
+def test_graph_store_raises_analysis_unavailable_for_missing_or_expired() -> (
+    None
+):
     store = SqliteGraphStore()
     service = SearchService(store)
 

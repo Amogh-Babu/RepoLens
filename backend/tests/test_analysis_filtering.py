@@ -44,9 +44,11 @@ class RecordingAnalyzer:
         self._analyzer = PythonAnalyzer()
 
     def supports(self, path: str) -> bool:
+        """Perform supports operations."""
         return path.endswith(self.file_extensions)
 
     def analyze(self, path: str, source: str) -> ParsedFile:
+        """Perform analyze operations."""
         self.analyzed_paths.append(path)
         return self._analyzer.analyze(path, source)
 
@@ -57,14 +59,17 @@ class AllowEverythingFilter:
     def exclusion_for(
         self, path: str, size_bytes: int | None = None
     ) -> FileExclusion | None:
+        """Perform exclusion for operations."""
         return None
 
     def directory_exclusion_for(self, path: str) -> FileExclusion | None:
+        """Perform directory exclusion for operations."""
         return None
 
     def require_repository_within_limits(
         self, analyzable_count: int, analyzable_bytes: int
     ) -> None:
+        """Perform require repository within limits operations."""
         return None
 
 
@@ -163,13 +168,17 @@ def test_filtered_files_are_counted_as_excluded_for_the_graph_store(
     assert (counts.analyzed, counts.excluded, counts.unparsed) == (1, 2, 0)
 
 
-def test_a_repository_over_the_source_file_cap_is_rejected(tmp_path: Path) -> None:
+def test_a_repository_over_the_source_file_cap_is_rejected(
+    tmp_path: Path,
+) -> None:
     for index in range(4):
         _write(tmp_path, f"app/module{index}.py", "VALUE = 1\n")
     analyzer = RecordingAnalyzer()
     service = AnalysisService(
         (analyzer,),
-        file_filter=SourceFileFilter(ArchiveLimits(max_analyzable_file_count=2)),
+        file_filter=SourceFileFilter(
+            ArchiveLimits(max_analyzable_file_count=2)
+        ),
     )
 
     with pytest.raises(RepositoryTooLargeError) as error:
@@ -181,7 +190,9 @@ def test_a_repository_over_the_source_file_cap_is_rejected(tmp_path: Path) -> No
     assert analyzer.analyzed_paths == ["app/module0.py", "app/module1.py"]
 
 
-def test_a_repository_over_the_source_byte_cap_is_rejected(tmp_path: Path) -> None:
+def test_a_repository_over_the_source_byte_cap_is_rejected(
+    tmp_path: Path,
+) -> None:
     _write(tmp_path, "app/a.py", "VALUE = 1\n" * 40)
     _write(tmp_path, "app/b.py", "VALUE = 2\n" * 40)
     service = AnalysisService(
@@ -207,14 +218,16 @@ def test_the_repository_caps_ignore_filtered_and_unsupported_files(
     _write(tmp_path, "app/main.py", "import os\n")
     _write(tmp_path, "app/helpers.py", "VALUE = 1\n")
     for index in range(20):
-        _write(tmp_path, f"node_modules/dep/module{index}.py", "VALUE = 1\n" * 40)
+        _write(
+            tmp_path, f"node_modules/dep/module{index}.py", "VALUE = 1\n" * 40
+        )
         _write(tmp_path, f"app/schema{index}_pb2.py", "VALUE = 1\n" * 40)
         _write(tmp_path, f"docs/page{index}.md", "# Page\n" * 40)
     service = AnalysisService(
         file_filter=SourceFileFilter(
-            ArchiveLimits(max_analyzable_bytes=200, max_analyzable_file_count=2)
-        )
-    )
+            ArchiveLimits(
+                max_analyzable_bytes=200,
+                max_analyzable_file_count=2)))
 
     analysis = service.analyze_repository(tmp_path)
 
@@ -240,4 +253,7 @@ def test_a_repository_at_the_caps_is_analyzed(tmp_path: Path) -> None:
 
     analysis = service.analyze_repository(tmp_path)
 
-    assert [parsed.path for parsed in analysis.files] == ["app/a.py", "app/b.py"]
+    assert [parsed.path for parsed in analysis.files] == [
+        "app/a.py",
+        "app/b.py",
+    ]

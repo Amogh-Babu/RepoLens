@@ -24,7 +24,6 @@ from repolens.ingestion.models import RepoCoordinate
 from repolens.ingestion.ports import UrlOpener
 from repolens.ingestion.urls import normalize_commit_sha, parse_repo_url
 
-
 API_HOST = "api.github.com"
 GITHUB_TOKEN_ENV = "GITHUB_TOKEN"
 
@@ -48,9 +47,9 @@ class ApiHostRedirectHandler(urllib.request.HTTPRedirectHandler):
         """Reject redirect targets outside https://api.github.com."""
         parts = urllib.parse.urlsplit(newurl)
         if parts.scheme != "https" or parts.netloc.lower() != API_HOST:
-            raise urllib.error.HTTPError(
-                newurl, code, f"Refused redirect to {newurl}", headers, fp
-            )
+            raise urllib.error.HTTPError(newurl, code,
+                                         f"Refused redirect to {newurl}",
+                                         headers, fp)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -70,6 +69,7 @@ def _default_url_opener(token: str | None) -> UrlOpener:
         headers["Authorization"] = f"Bearer {token}"
 
     def open_url(url: str, timeout: float) -> Any:
+        """Perform open url operations."""
         request = urllib.request.Request(url, method="GET", headers=headers)
         return opener.open(request, timeout=timeout)
 
@@ -122,34 +122,31 @@ class GitHubRefResolver:
             with self._url_opener(url, self._timeout_seconds) as response:
                 body = response.read(_MAX_RESPONSE_BYTES)
         except urllib.error.HTTPError as error:
-            raise _error_for_status(error.code, coordinate, clean_ref) from error
+            raise _error_for_status(error.code, coordinate,
+                                    clean_ref) from error
         except TimeoutError as error:
-            raise GitHubUnavailableError("GitHub took too long to respond.") from error
+            raise GitHubUnavailableError(
+                "GitHub took too long to respond.") from error
         except urllib.error.URLError as error:
             raise GitHubUnavailableError(
-                f"GitHub could not be reached: {error.reason}."
-            ) from error
+                f"GitHub could not be reached: {error.reason}.") from error
 
         text = body.decode("ascii", errors="replace").strip()
         try:
             return normalize_commit_sha(text)
         except InvalidCommitShaError as error:
             raise GitHubUnavailableError(
-                "GitHub returned an unexpected commit reference."
-            ) from error
+                "GitHub returned an unexpected commit reference.") from error
 
 
 def _commits_url(coordinate: RepoCoordinate, ref: str) -> str:
     """Build the commits API URL for one ref, escaping the ref safely."""
-    return (
-        f"https://{API_HOST}/repos/{coordinate.owner}/{coordinate.name}"
-        f"/commits/{urllib.parse.quote(ref, safe='')}"
-    )
+    return (f"https://{API_HOST}/repos/{coordinate.owner}/{coordinate.name}"
+            f"/commits/{urllib.parse.quote(ref, safe='')}")
 
 
-def _error_for_status(
-    status: int, coordinate: RepoCoordinate, ref: str
-) -> Exception:
+def _error_for_status(status: int, coordinate: RepoCoordinate,
+                      ref: str) -> Exception:
     """Translate a commits API status into a user-facing error.
 
     GitHub answers 404 for a missing or private repository, 409 for a

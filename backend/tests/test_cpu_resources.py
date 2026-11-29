@@ -2,6 +2,7 @@ from repolens.search.embedding import FastEmbedEmbedder, effective_cpu_count
 
 
 def reader(files: dict[str, str]):
+    """Perform reader operations."""
     return lambda path: files.get(path)
 
 
@@ -40,8 +41,12 @@ def test_effective_cpu_count_uses_tightest_available_limit() -> None:
     assert count == 3
 
 
-def test_fastembed_default_threads_are_bounded_by_effective_cpus(monkeypatch) -> None:
-    monkeypatch.setattr("repolens.search.embedding.effective_cpu_count", lambda: 1)
+def test_fastembed_default_threads_are_bounded_by_effective_cpus(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        "repolens.search.embedding.effective_cpu_count", lambda: 1
+    )
 
     embedder = FastEmbedEmbedder()
 

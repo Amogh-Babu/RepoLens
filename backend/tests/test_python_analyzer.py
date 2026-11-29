@@ -23,7 +23,8 @@ def _imports(source: str) -> list[tuple[str, str, int, tuple[str, ...]]]:
 
 def _symbols(source: str) -> list[tuple[str, str, int]]:
     return [
-        (symbol.name, symbol.kind, symbol.line) for symbol in _analyze(source).symbols
+        (symbol.name, symbol.kind, symbol.line)
+        for symbol in _analyze(source).symbols
     ]
 
 
@@ -83,7 +84,12 @@ def test_relative_imports_keep_their_depth_and_dotted_name() -> None:
     )
 
     assert [
-        (imported.raw_name, imported.level, imported.module, imported.is_relative)
+        (
+            imported.raw_name,
+            imported.level,
+            imported.module,
+            imported.is_relative,
+        )
         for imported in parsed.imports
     ] == [
         (".", 1, None, True),
@@ -237,8 +243,13 @@ def test_optional_dependency_imports_report_both_branches() -> None:
         """
     )
 
-    assert [imported.raw_name for imported in parsed.imports] == ["ujson", "json"]
-    assert [(symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols] == [
+    assert [imported.raw_name for imported in parsed.imports] == [
+        "ujson",
+        "json",
+    ]
+    assert [
+        (symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols
+    ] == [
         ("LEGACY_JSON", "variable", 6),
     ]
 
@@ -260,12 +271,16 @@ def test_type_checking_imports_and_declarations_are_reported() -> None:
         "typing",
         "app.config",
     ]
-    assert [(symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols] == [
+    assert [
+        (symbol.name, symbol.kind, symbol.line) for symbol in parsed.symbols
+    ] == [
         ("SettingsLike", "class", 6),
     ]
 
 
-def test_declarations_guarded_by_module_level_control_flow_are_reported() -> None:
+def test_declarations_guarded_by_module_level_control_flow_are_reported() -> (
+    None
+):
     assert _symbols(
         """
         import sys
@@ -309,7 +324,9 @@ def test_declarations_guarded_by_module_level_control_flow_are_reported() -> Non
     ]
 
 
-def test_a_conditional_definition_is_reported_once_at_its_first_branch() -> None:
+def test_a_conditional_definition_is_reported_once_at_its_first_branch() -> (
+    None
+):
     assert _symbols(
         """
         import sys
@@ -327,7 +344,9 @@ def test_a_conditional_definition_is_reported_once_at_its_first_branch() -> None
     ) == [("cache_directory", "function", 5)]
 
 
-def test_control_flow_traversal_still_stops_at_function_and_class_scopes() -> None:
+def test_control_flow_traversal_still_stops_at_function_and_class_scopes() -> (
+    None
+):
     assert _symbols(
         """
         import sys

@@ -57,14 +57,21 @@ def validate_repo_path(path: str) -> str:
     if not path or len(path) > 400:
         raise SourceRejectedError("The file path is empty or too long.")
     if any(ord(char) < 32 or char in "\\\x7f" for char in path):
-        raise SourceRejectedError("The file path contains characters RepoLens does not accept.")
+        raise SourceRejectedError(
+            "The file path contains characters RepoLens does not accept."
+        )
     if path.startswith("/"):
-        raise SourceRejectedError("The file path must be relative to the repository.")
+        raise SourceRejectedError(
+            "The file path must be relative to the repository."
+        )
     segments = path.split("/")
     if any(segment in ("", ".", "..") for segment in segments):
-        raise SourceRejectedError("The file path must not contain empty, '.' or '..' segments.")
+        raise SourceRejectedError(
+            "The file path must not contain empty, '.' or '..' segments."
+        )
     if not path.lower().endswith(SUPPORTED_EXTENSIONS):
-        raise SourceRejectedError("Only Python source files can be summarized.")
+        raise SourceRejectedError(
+            "Only Python source files can be summarized.")
     return PurePosixPath(path).as_posix()
 
 
@@ -79,10 +86,12 @@ def build_raw_url(repo_url: str, sha: str, path: str) -> str:
     coordinate = parse_repo_url(repo_url)
     normalized_sha = normalize_commit_sha(sha)
     safe_path = validate_repo_path(path)
-    quoted = "/".join(urllib.parse.quote(segment, safe="") for segment in safe_path.split("/"))
+    quoted = "/".join(urllib.parse.quote(segment, safe="")
+                      for segment in safe_path.split("/"))
     return (
         f"https://{RAW_HOST}/{urllib.parse.quote(coordinate.owner, safe='')}/"
-        f"{urllib.parse.quote(coordinate.name, safe='')}/{normalized_sha}/{quoted}"
+        f"{urllib.parse.quote(coordinate.name,
+                              safe='')}/{normalized_sha}/{quoted}"
     )
 
 
@@ -113,9 +122,14 @@ class _RawHostRedirectHandler(urllib.request.HTTPRedirectHandler):
         headers: Any,
         newurl: str,
     ) -> Any:
+        """Perform redirect request operations."""
         if not is_allowed_raw_url(newurl):
             raise urllib.error.HTTPError(
-                newurl, code, "Refused redirect off the raw-content host", headers, fp
+                newurl,
+                code,
+                "Refused redirect off the raw-content host",
+                headers,
+                fp,
             )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -125,6 +139,7 @@ def _default_url_opener() -> UrlOpener:
     opener = urllib.request.build_opener(_RawHostRedirectHandler())
 
     def open_url(url: str, timeout: float) -> Any:
+        """Perform open url operations."""
         request = urllib.request.Request(
             url,
             method="GET",
@@ -153,7 +168,9 @@ class GitHubRawSourceFetcher:
             since a larger file was never analyzed.
           timeout_seconds: Network timeout for the download.
         """
-        self._url_opener = url_opener if url_opener is not None else _default_url_opener()
+        self._url_opener = (
+            url_opener if url_opener is not None else _default_url_opener()
+        )
         self._max_file_bytes = max_file_bytes
         self._timeout_seconds = timeout_seconds
 
@@ -165,8 +182,11 @@ class GitHubRawSourceFetcher:
           SourceFetchError: GitHub failed, rate-limited, or did not answer.
         """
         url = build_raw_url(repo_url, sha, path)
-        if not is_allowed_raw_url(url):  # Defensive: build_raw_url only makes these.
-            raise SourceRejectedError("RepoLens only downloads source from GitHub.")
+        # Defensive: build_raw_url only makes these.
+        if not is_allowed_raw_url(url):
+            raise SourceRejectedError(
+                "RepoLens only downloads source from GitHub."
+            )
         try:
             with self._url_opener(url, self._timeout_seconds) as response:
                 body = _read_capped(response, self._max_file_bytes)
@@ -177,7 +197,9 @@ class GitHubRawSourceFetcher:
                 "GitHub took too long to return the file.", status_code=504
             ) from error
         except urllib.error.URLError as error:
-            raise SourceFetchError("GitHub could not be reached for the file.") from error
+            raise SourceFetchError(
+                "GitHub could not be reached for the file."
+            ) from error
         return decode_source(body)
 
 
@@ -187,7 +209,8 @@ def _read_capped(response: Any, max_bytes: int) -> bytes:
     body = read(max_bytes + 1)
     if len(body) > max_bytes:
         raise SourceRejectedError(
-            f"The file is larger than the {max_bytes} byte limit for summaries."
+            f"The file is larger than the {max_bytes} byte limit "
+            "for summaries."
         )
     return body
 
@@ -199,11 +222,14 @@ def decode_source(body: bytes) -> str:
       SourceRejectedError: The bytes hold NUL characters or are not UTF-8.
     """
     if b"\x00" in body:
-        raise SourceRejectedError("The file looks like binary content, not source text.")
+        raise SourceRejectedError(
+            "The file looks like binary content, not source text."
+        )
     try:
         text = body.decode("utf-8")
     except UnicodeDecodeError:
-        raise SourceRejectedError("The file is not valid UTF-8 text.") from None
+        raise SourceRejectedError(
+            "The file is not valid UTF-8 text.") from None
     return text.removeprefix("﻿")
 
 

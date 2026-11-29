@@ -8,7 +8,11 @@ from typing import Any
 from fastapi.testclient import TestClient
 import pytest
 
-from repolens.ai.errors import ClientLimitError, ProviderUnavailableError, SourceFetchError
+from repolens.ai.errors import (
+    ClientLimitError,
+    ProviderUnavailableError,
+    SourceFetchError,
+)
 from repolens.ai.limits import ClientLimitReached, ClientRateLimiter
 from repolens.api.app import create_app
 from repolens.graph import SqliteGraphStore
@@ -39,13 +43,16 @@ def _answer(context: Any) -> dict[str, Any]:
         "dependencies": [],
         "sideEffects": [],
         "uncertainties": [],
-        "evidence": [{"startLine": 1, "endLine": 1, "description": "The first line."}],
+        "evidence": [
+            {"startLine": 1, "endLine": 1, "description": "The first line."}
+        ],
         "coverage": "complete",
     }
 
 
 @pytest.fixture
 def store() -> SqliteGraphStore:
+    """Perform store operations."""
     return seed_store()
 
 
@@ -100,7 +107,10 @@ def test_a_visitor_over_the_limit_gets_a_clear_429_and_keeps_cached_summaries(
 ) -> None:
     provider = FakeProvider(_answer)
     client = TestClient(
-        create_app(store, summaries=make_service(store, provider, client_hourly_limit=2))
+        create_app(
+            store,
+            summaries=make_service(store, provider, client_hourly_limit=2),
+        )
     )
 
     assert client.post(_url("app/auth.py")).status_code == 200
@@ -110,7 +120,10 @@ def test_a_visitor_over_the_limit_gets_a_clear_429_and_keeps_cached_summaries(
     assert blocked.status_code == 429
     body = blocked.json()
     assert body["code"] == "AI_CLIENT_LIMIT"
-    assert body["message"] == "You have generated 2 new AI summaries in the last hour."
+    assert (
+        body["message"]
+        == "You have generated 2 new AI summaries in the last hour."
+    )
     assert "about 60 minutes" in body["hint"]
     assert blocked.headers["retry-after"] == "3600"
     assert blocked.headers["cache-control"] == "no-store"
@@ -132,7 +145,9 @@ def test_each_visitor_has_its_own_budget_and_cache_hits_are_free(
     service.generate_summary(ANALYSIS_ID, "app/auth.py", client="10.0.0.1")
     service.generate_summary(ANALYSIS_ID, "app/config.py", client="10.0.0.2")
     # Another visitor's cached summary costs nothing.
-    cached = service.generate_summary(ANALYSIS_ID, "app/config.py", client="10.0.0.1")
+    cached = service.generate_summary(
+        ANALYSIS_ID, "app/config.py", client="10.0.0.1"
+    )
 
     assert cached["metadata"]["cacheStatus"] == "hit"
     with pytest.raises(ClientLimitError):
@@ -143,7 +158,10 @@ def test_each_visitor_has_its_own_budget_and_cache_hits_are_free(
 def test_the_budget_refills_after_an_hour(store: SqliteGraphStore) -> None:
     now = [1_000_000.0]
     service = make_service(
-        store, FakeProvider(_answer), clock=lambda: now[0], client_hourly_limit=1
+        store,
+        FakeProvider(_answer),
+        clock=lambda: now[0],
+        client_hourly_limit=1,
     )
     service.generate_summary(ANALYSIS_ID, "app/auth.py", client="v")
     with pytest.raises(ClientLimitError):
@@ -154,31 +172,43 @@ def test_the_budget_refills_after_an_hour(store: SqliteGraphStore) -> None:
     service.generate_summary(ANALYSIS_ID, "app/config.py", client="v")
 
 
-def test_a_regeneration_counts_as_a_new_summary(store: SqliteGraphStore) -> None:
+def test_a_regeneration_counts_as_a_new_summary(
+    store: SqliteGraphStore,
+) -> None:
     now = [1_000_000.0]
     service = make_service(
-        store, FakeProvider(_answer), clock=lambda: now[0], client_hourly_limit=1
+        store,
+        FakeProvider(_answer),
+        clock=lambda: now[0],
+        client_hourly_limit=1,
     )
     service.generate_summary(ANALYSIS_ID, "app/auth.py", client="v")
     now[0] += 61
 
     with pytest.raises(ClientLimitError):
-        service.generate_summary(ANALYSIS_ID, "app/auth.py", regenerate=True, client="v")
+        service.generate_summary(
+            ANALYSIS_ID, "app/auth.py", regenerate=True, client="v"
+        )
 
 
 class _FailingOnceFetcher(FakeFetcher):
+    """Represent _FailingOnceFetcher."""
+
     def __init__(self) -> None:
         super().__init__()
         self.failed = False
 
     def fetch(self, repo_url: str, sha: str, path: str) -> str:
+        """Perform fetch operations."""
         if not self.failed:
             self.failed = True
             raise SourceFetchError("GitHub is down.")
         return super().fetch(repo_url, sha, path)
 
 
-def test_a_failure_before_any_model_call_is_not_counted(store: SqliteGraphStore) -> None:
+def test_a_failure_before_any_model_call_is_not_counted(
+    store: SqliteGraphStore,
+) -> None:
     provider = FakeProvider(_answer)
     service = make_service(
         store, provider, fetcher=_FailingOnceFetcher(), client_hourly_limit=1
@@ -209,6 +239,8 @@ def test_without_a_client_or_with_a_zero_limit_nothing_is_limited(
     for path in ("app/auth.py", "app/config.py", "main.py"):
         unnamed.generate_summary(ANALYSIS_ID, path)
 
-    off = make_service(seed_store(), FakeProvider(_answer), client_hourly_limit=0)
+    off = make_service(
+        seed_store(), FakeProvider(_answer), client_hourly_limit=0
+    )
     for path in ("app/auth.py", "app/config.py", "main.py"):
         off.generate_summary(ANALYSIS_ID, path, client="v")

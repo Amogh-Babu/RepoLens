@@ -10,7 +10,11 @@ from typing import Any, Protocol
 
 from repolens.ai.config import AiConfig
 from repolens.ai.models import ProviderResult
-from repolens.ai.provider import build_openai_client, call_structured, strict_output_schema
+from repolens.ai.provider import (
+    build_openai_client,
+    call_structured,
+    strict_output_schema,
+)
 from repolens.ai.search_models import SearchOverview, SearchOverviewContext
 from repolens.ai.search_prompts import SEARCH_INSTRUCTIONS, build_search_input
 
@@ -72,13 +76,16 @@ class OpenAISearchOverviewProvider:
 
     def __init__(self, config: AiConfig, client: Any | None = None) -> None:
         self._config = config
-        self._client = client if client is not None else build_openai_client(config)
+        self._client = (
+            client if client is not None else build_openai_client(config)
+        )
 
     def overview(
         self,
         context: SearchOverviewContext,
         repair_feedback: tuple[str, ...] = (),
     ) -> ProviderResult:
+        """Perform overview operations."""
         return call_structured(
             self._client,
             self._config,

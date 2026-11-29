@@ -1,4 +1,5 @@
-"""Structured errors for AI file summaries, in the API's `{code, message, hint}` shape.
+"""Structured errors for AI file summaries, in the API's `{code, message,\
+hint}` shape.
 
 Every failure here is specific to one summary request: none of them fails or
 changes the analysis, and the graph, search, overview, and deterministic
@@ -46,7 +47,8 @@ class AiDisabledError(SummaryError):
 
 
 class SourceRejectedError(SummaryError):
-    """The file cannot be summarized: unsafe path, too large, binary, or not text."""
+    """The file cannot be summarized: unsafe path, too large, binary, or
+    not text."""
 
     def __init__(self, message: str) -> None:
         super().__init__(
@@ -70,7 +72,9 @@ class SourceFetchError(SummaryError):
         super().__init__(
             code=code,
             message=message,
-            hint="Try again in a moment. The rest of the analysis is unaffected.",
+            hint="Try again in a moment. The rest of the analysis is\
+            unaffected.\
+                ",
             status_code=status_code,
         )
 
@@ -109,7 +113,9 @@ class DailyLimitError(SummaryError):
         super().__init__(
             code="AI_DAILY_LIMIT",
             message="Today's AI summary budget has been used up.",
-            hint="Cached summaries are still available. New ones resume tomorrow (UTC).",
+            hint="Cached summaries are still available. New ones resume\
+            tomorrow (UTC).\
+                ",
             status_code=429,
         )
 
@@ -123,9 +129,13 @@ class ClientLimitError(SummaryError):
         noun = "summary" if limit == 1 else "summaries"
         super().__init__(
             code="AI_CLIENT_LIMIT",
-            message=f"You have generated {limit} new AI {noun} in the last hour.",
+            message=(
+                f"You have generated {limit} new AI {noun} "
+                "in the last hour."
+            ),
             hint=(
-                f"Cached summaries are still available. You can generate more in {wait}."
+                "Cached summaries are still available. You can generate "
+                f"more in {wait}."
             ),
             status_code=429,
             retry_after_seconds=retry_after_seconds,
@@ -151,7 +161,9 @@ FILE_FALLBACK = "The file's symbols, imports, and map still work."
 class ProviderTimeoutError(SummaryError):
     """The model provider did not answer in time."""
 
-    def __init__(self, task: str = FILE_TASK, fallback: str = FILE_FALLBACK) -> None:
+    def __init__(
+        self, task: str = FILE_TASK, fallback: str = FILE_FALLBACK
+    ) -> None:
         super().__init__(
             code="AI_TIMEOUT",
             message=f"The AI provider took too long to {task}.",
@@ -187,7 +199,9 @@ class SummaryValidationError(SummaryError):
             "The AI summary could not be verified against the source, so "
             "it is not shown."
         ),
-        hint: str = "The static description of this file is still available. Try again later.",
+        hint: str = "The static description of this file is still available.\
+        Try again \
+            later.",
     ) -> None:
         super().__init__(
             code="AI_SUMMARY_UNVERIFIED",
@@ -205,8 +219,8 @@ class SearchOverviewValidationError(SummaryValidationError):
         super().__init__(
             problems,
             message=(
-                "The AI overview named files or code that are not in these search "
-                "results, so it is not shown."
+                "The AI overview named files or code that are not in these "
+                "search results, so it is not shown."
             ),
             hint="The reading list below is unaffected. Try again later.",
         )

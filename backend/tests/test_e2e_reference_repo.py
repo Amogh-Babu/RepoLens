@@ -22,7 +22,11 @@ import pytest
 
 from repolens.api.app import create_app
 from repolens.graph import SqliteGraphStore
-from repolens.ingestion import GitHubRefResolver, GitHubSource, HttpsArchiveFetcher
+from repolens.ingestion import (
+    GitHubRefResolver,
+    GitHubSource,
+    HttpsArchiveFetcher,
+)
 from repolens.pipeline import PipelineAnalysisRunner
 
 
@@ -30,11 +34,15 @@ pytestmark = pytest.mark.e2e
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures" / "e2e_reference"
 REPO_DIR = FIXTURE_DIR / "repo"
-EXPECTED = json.loads((FIXTURE_DIR / "expected.json").read_text(encoding="utf-8"))
+EXPECTED = json.loads(
+    (FIXTURE_DIR / "expected.json").read_text(encoding="utf-8")
+)
 
 SHA = "b00c5b00c5b00c5b00c5b00c5b00c5b00c5b00c5"
 OWNER, NAME = EXPECTED["repoUrl"].rsplit("/", 2)[-2:]
-COMMITS_URL = f"https://api.github.com/repos/{OWNER}/{NAME}/commits/{EXPECTED['ref']}"
+COMMITS_URL = (
+    f"https://api.github.com/repos/{OWNER}/{NAME}/commits/{EXPECTED['ref']}"
+)
 ARCHIVE_URL = f"https://codeload.github.com/{OWNER}/{NAME}/zip/{SHA}"
 POLL_TIMEOUT_SECONDS = 30.0
 
@@ -54,7 +62,10 @@ class CannedGitHub:
     """Answers the two GitHub URLs the pipeline requests, and nothing else."""
 
     def __init__(self) -> None:
-        self.responses = {COMMITS_URL: SHA.encode(), ARCHIVE_URL: _reference_archive()}
+        self.responses = {
+            COMMITS_URL: SHA.encode(),
+            ARCHIVE_URL: _reference_archive(),
+        }
         self.requested: list[str] = []
 
     def __call__(self, url: str, timeout: float) -> io.BytesIO:
@@ -69,22 +80,27 @@ class CannedGitHub:
 
 @pytest.fixture(scope="module")
 def github() -> CannedGitHub:
+    """Perform github operations."""
     return CannedGitHub()
 
 
 @pytest.fixture(scope="module")
 def work_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Perform work root operations."""
     return tmp_path_factory.mktemp("e2e-work")
 
 
 @pytest.fixture(scope="module")
 def client(github: CannedGitHub, work_root: Path) -> Iterator[TestClient]:
+    """Perform client operations."""
     runner = PipelineAnalysisRunner(
         resolver=GitHubRefResolver(url_opener=github),
         source=GitHubSource(fetcher=HttpsArchiveFetcher(url_opener=github)),
         work_root=work_root,
     )
-    with TestClient(create_app(SqliteGraphStore(), runner=runner)) as test_client:
+    with TestClient(
+        create_app(SqliteGraphStore(), runner=runner)
+    ) as test_client:
         yield test_client
 
 
@@ -164,15 +180,20 @@ def test_file_detail(client: TestClient, analysis_id: str, path: str) -> None:
     assert detail["lineCount"] == expected["lineCount"]
     assert detail["module"] == _module_of(path)
     assert [
-        [symbol["name"], symbol["kind"], symbol["line"]] for symbol in detail["symbols"]
+        [symbol["name"], symbol["kind"], symbol["line"]]
+        for symbol in detail["symbols"]
     ] == expected["symbols"]
-    assert [_import_row(record) for record in detail["imports"]] == expected["imports"]
+    assert [_import_row(record) for record in detail["imports"]] == expected[
+        "imports"
+    ]
     assert detail["importedBy"] == expected["importedBy"]
     assert detail["sourceUrl"] == f"{EXPECTED['repoUrl']}/blob/{SHA}/{path}"
 
 
 @pytest.mark.parametrize(
-    "search", EXPECTED["searches"], ids=[s["query"] for s in EXPECTED["searches"]]
+    "search",
+    EXPECTED["searches"],
+    ids=[s["query"] for s in EXPECTED["searches"]],
 )
 def test_search_reading_order(
     client: TestClient, analysis_id: str, search: dict[str, Any]
@@ -183,12 +204,16 @@ def test_search_reading_order(
 
     assert response.status_code == 200, response.text
     page = response.json()
-    assert [result["path"] for result in page["results"]] == search["readingOrder"]
+    assert [result["path"] for result in page["results"]] == search[
+        "readingOrder"
+    ]
     assert page["total"] == len(search["readingOrder"])
     assert [result["position"] for result in page["results"]] == list(
         range(1, len(search["readingOrder"]) + 1)
     )
-    assert [result["orderReason"] for result in page["results"]] == search["orderReasons"]
+    assert [result["orderReason"] for result in page["results"]] == search[
+        "orderReasons"
+    ]
 
 
 def test_reanalyzing_the_same_commit_reuses_the_analysis(
@@ -198,7 +223,11 @@ def test_reanalyzing_the_same_commit_reuses_the_analysis(
         "/analyses", json={"url": EXPECTED["repoUrl"], "ref": EXPECTED["ref"]}
     ).json()
 
-    assert again == {"analysisId": analysis_id, "sha": SHA, "status": "completed"}
+    assert again == {
+        "analysisId": analysis_id,
+        "sha": SHA,
+        "status": "completed",
+    }
     assert github.requested.count(ARCHIVE_URL) == 1
 
 
@@ -210,7 +239,9 @@ def test_overview_entry_points_categories_and_tour(
     assert response.status_code == 200, response.text
     overview = response.json()
     expected = EXPECTED["overview"]
-    assert [ep["path"] for ep in overview["entryPoints"]] == expected["entryPoints"]
+    assert [ep["path"] for ep in overview["entryPoints"]] == expected[
+        "entryPoints"
+    ]
     assert {
         item["path"]: item["category"] for item in overview["categories"]
     } == expected["categories"]

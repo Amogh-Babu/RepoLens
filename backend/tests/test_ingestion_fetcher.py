@@ -27,16 +27,19 @@ ARCHIVE_URL = (
 class _StubResponse:
     """Minimal stand-in for an ``http.client.HTTPResponse``."""
 
-    def __init__(self, body: bytes, headers: dict[str, str] | None = None) -> None:
+    def __init__(
+        self, body: bytes, headers: dict[str, str] | None = None
+    ) -> None:
         self._body = body
         self._offset = 0
         self.headers = headers or {}
         self.status = 200
 
     def read(self, size: int = -1) -> bytes:
+        """Perform read operations."""
         if size < 0:
             size = len(self._body) - self._offset
-        chunk = self._body[self._offset : self._offset + size]
+        chunk = self._body[self._offset: self._offset + size]
         self._offset += len(chunk)
         return chunk
 
@@ -50,7 +53,9 @@ class _StubResponse:
 class _RecordingOpener:
     """URL opener that records its calls and returns a canned response."""
 
-    def __init__(self, response: Any = None, error: Exception | None = None) -> None:
+    def __init__(
+        self, response: Any = None, error: Exception | None = None
+    ) -> None:
         self._response = response
         self._error = error
         self.calls: list[tuple[str, float]] = []
@@ -131,7 +136,9 @@ def test_rejects_an_archive_whose_content_length_exceeds_the_cap(
     assert not destination.exists()
 
 
-def test_stops_and_cleans_up_when_the_body_outgrows_the_cap(tmp_path: Path) -> None:
+def test_stops_and_cleans_up_when_the_body_outgrows_the_cap(
+    tmp_path: Path,
+) -> None:
     """A missing or dishonest Content-Length must not defeat the cap."""
     opener = _RecordingOpener(_StubResponse(b"x" * 5000))
     fetcher = HttpsArchiveFetcher(
@@ -157,7 +164,12 @@ def test_stops_and_cleans_up_when_the_body_outgrows_the_cap(tmp_path: Path) -> N
 def test_maps_http_errors_to_clear_download_errors(
     tmp_path: Path, status: int, expected_status_code: int, expected_text: str
 ) -> None:
-    error = urllib.error.HTTPError(ARCHIVE_URL, status, "boom", {}, None)  # type: ignore[arg-type]
+    error = urllib.error.HTTPError(
+        ARCHIVE_URL,
+        status,
+        "boom",
+        {},
+        None)  # type: ignore[arg-type]
     fetcher = HttpsArchiveFetcher(url_opener=_RecordingOpener(error=error))
     destination = tmp_path / "repo.zip"
 
@@ -179,7 +191,9 @@ def test_maps_network_failures_to_download_errors(tmp_path: Path) -> None:
 
 
 def test_maps_timeouts_to_download_errors(tmp_path: Path) -> None:
-    fetcher = HttpsArchiveFetcher(url_opener=_RecordingOpener(error=TimeoutError()))
+    fetcher = HttpsArchiveFetcher(
+        url_opener=_RecordingOpener(error=TimeoutError())
+    )
 
     with pytest.raises(ArchiveDownloadError) as excinfo:
         fetcher.fetch(ARCHIVE_URL, tmp_path / "repo.zip")

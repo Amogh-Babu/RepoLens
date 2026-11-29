@@ -67,7 +67,8 @@ class ParsedImport:
 
     @property
     def raw_name(self) -> str:
-        """Return the module reference as written, e.g. 'os.path' or '.service'."""
+        """Return the module reference as written, e.g. 'os.path' or
+        '.service'."""
         return "." * self.level + (self.module or "")
 
     @property
@@ -129,7 +130,8 @@ class RepositoryAnalysis:
         return sum(1 for file in self.files if not file.parsed)
 
     def get(self, path: str) -> ParsedFile | None:
-        """Return the analyzed file at `path`, or None if it was not analyzed."""
+        """Return the analyzed file at `path`, or None if it was not
+            analyzed."""
         for file in self.files:
             if file.path == path:
                 return file

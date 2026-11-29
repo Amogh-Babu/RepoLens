@@ -41,7 +41,15 @@ SCHEMA_NAME = "repolens_code_summary"
 # JSON Schema keywords Structured Outputs may not accept in strict mode. The
 # limits they express are enforced locally by `CodeSummary` instead.
 _UNSUPPORTED_KEYWORDS = frozenset(
-    {"title", "default", "minLength", "maxLength", "minItems", "maxItems", "minimum"}
+    {
+        "title",
+        "default",
+        "minLength",
+        "maxLength",
+        "minItems",
+        "maxItems",
+        "minimum",
+    }
 )
 
 
@@ -65,7 +73,9 @@ class CodeSummaryProvider(Protocol):
         ...
 
 
-def strict_output_schema(model: type[BaseModel] = CodeSummary) -> dict[str, Any]:
+def strict_output_schema(
+    model: type[BaseModel] = CodeSummary,
+) -> dict[str, Any]:
     """Return `model`'s JSON schema in the strict Structured Outputs form.
 
     Every object lists all of its properties as required and forbids others;
@@ -129,7 +139,8 @@ def build_request(
 
 
 def build_openai_client(config: AiConfig) -> Any:
-    """Return an `openai.OpenAI` client for `config` (the key is never logged)."""
+    """Return an `openai.OpenAI` client for `config` (the key is never
+    logged)."""
     from openai import OpenAI  # Imported lazily: only needed when enabled.
 
     return OpenAI(
@@ -161,7 +172,9 @@ def call_structured(
     import openai
 
     try:
-        response = client.responses.create(**request, timeout=config.timeout_seconds)
+        response = client.responses.create(
+            **request, timeout=config.timeout_seconds
+        )
     except openai.APITimeoutError as error:
         raise ProviderTimeoutError(task, fallback) from error
     except openai.RateLimitError as error:
@@ -174,7 +187,8 @@ def call_structured(
         ) from error
     except openai.NotFoundError as error:
         raise ProviderUnavailableError(
-            f"The AI provider does not offer the configured model '{config.model}'.",
+            f"The AI provider does not offer the configured model '{
+                config.model}'.",
             fallback,
         ) from error
     except openai.OpenAIError as error:
@@ -183,7 +197,9 @@ def call_structured(
         ) from error
 
     return ProviderResult(
-        payload=_parse_output(response, task=task, noun=noun, fallback=fallback),
+        payload=_parse_output(
+            response, task=task, noun=noun, fallback=fallback
+        ),
         model=str(getattr(response, "model", None) or config.model),
         usage=_usage(response),
     )
@@ -202,13 +218,16 @@ class OpenAICodeSummaryProvider:
             when omitted; tests pass a fake.
         """
         self._config = config
-        self._client = client if client is not None else build_openai_client(config)
+        self._client = (
+            client if client is not None else build_openai_client(config)
+        )
 
     def summarize(
         self,
         context: CodeSummaryContext,
         repair_feedback: tuple[str, ...] = (),
     ) -> ProviderResult:
+        """Perform summarize operations."""
         return call_structured(
             self._client,
             self._config,
@@ -229,10 +248,13 @@ def _parse_output(
         details = getattr(response, "incomplete_details", None)
         reason = getattr(details, "reason", None) or "unknown"
         raise ProviderUnavailableError(
-            f"The AI provider stopped before finishing the {noun} ({reason}).", fallback
+            f"The AI provider stopped before finishing the {noun} ({reason}).",
+            fallback,
         )
     if status not in (None, "completed"):
-        raise ProviderUnavailableError(f"The AI provider could not {task}.", fallback)
+        raise ProviderUnavailableError(
+            f"The AI provider could not {task}.", fallback
+        )
     for item in getattr(response, "output", None) or ():
         for part in getattr(item, "content", None) or ():
             if getattr(part, "type", None) == "refusal":

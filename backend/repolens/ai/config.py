@@ -79,7 +79,9 @@ class AiConfig:
         return self.enabled and bool(self.api_key)
 
     @classmethod
-    def from_environment(cls, environ: Mapping[str, str] | None = None) -> "AiConfig":
+    def from_environment(
+        cls, environ: Mapping[str, str] | None = None
+    ) -> "AiConfig":
         """Build the configuration from environment variables.
 
         Raises:
@@ -109,7 +111,9 @@ class AiConfig:
                 env, "REPOLENS_AI_DAILY_CALL_LIMIT", defaults.daily_call_limit
             ),
             client_hourly_limit=_non_negative_int(
-                env, "REPOLENS_AI_CLIENT_HOURLY_LIMIT", defaults.client_hourly_limit
+                env,
+                "REPOLENS_AI_CLIENT_HOURLY_LIMIT",
+                defaults.client_hourly_limit,
             ),
             max_retries=_non_negative_int(
                 env, "REPOLENS_AI_MAX_RETRIES", defaults.max_retries
@@ -119,7 +123,9 @@ class AiConfig:
                 "REPOLENS_AI_REGENERATE_COOLDOWN_SECONDS",
                 defaults.regenerate_cooldown_seconds,
             ),
-            reasoning_effort=env.get("REPOLENS_AI_REASONING_EFFORT", "").strip(),
+            reasoning_effort=env.get(
+                "REPOLENS_AI_REASONING_EFFORT", ""
+            ).strip(),
             input_cost_per_million=_optional_price(
                 env, "REPOLENS_AI_INPUT_COST_PER_MILLION"
             ),
@@ -153,7 +159,9 @@ def _positive_int(env: Mapping[str, str], name: str, default: int) -> int:
     try:
         value = int(raw)
     except ValueError:
-        raise AiConfigError(f"{name} must be a whole number, not {raw!r}.") from None
+        raise AiConfigError(
+            f"{name} must be a whole number, not {raw!r}."
+        ) from None
     if value <= 0:
         raise AiConfigError(f"{name} must be greater than zero.")
     return value
@@ -166,13 +174,16 @@ def _non_negative_int(env: Mapping[str, str], name: str, default: int) -> int:
     try:
         value = int(raw)
     except ValueError:
-        raise AiConfigError(f"{name} must be a whole number, not {raw!r}.") from None
+        raise AiConfigError(
+            f"{name} must be a whole number, not {raw!r}."
+        ) from None
     if value < 0:
         raise AiConfigError(f"{name} must not be negative.")
     return value
 
 
-def _positive_float(env: Mapping[str, str], name: str, default: float) -> float:
+def _positive_float(env: Mapping[str, str],
+                    name: str, default: float) -> float:
     raw = _raw(env, name)
     if not raw:
         return default

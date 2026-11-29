@@ -64,7 +64,9 @@ def _sample_analysis(
                 line_count=45,
                 symbols=(
                     SymbolRecord(name="AuthService", kind="class", line=10),
-                    SymbolRecord(name="DEFAULT_TIMEOUT", kind="variable", line=3),
+                    SymbolRecord(
+                        name="DEFAULT_TIMEOUT", kind="variable", line=3
+                    ),
                 ),
                 imports=(
                     ImportRecord(
@@ -72,7 +74,9 @@ def _sample_analysis(
                         kind="unresolved",
                     ),
                 ),
-                comments=(CommentRecord(line=9, text="Handles authentication"),),
+                comments=(
+                    CommentRecord(line=9, text="Handles authentication"),
+                ),
             ),
             AnalyzedFile(
                 path="app/broken.py",
@@ -123,7 +127,8 @@ def test_save_and_load_file_detail_and_reverse_importers() -> None:
     assert manage.line_count == 20
     assert (
         manage.source_url
-        == "https://github.com/octocat/hello-world/blob/0123456789abcdef0123456789abcdef01234567/manage.py"
+        == "https://github.com/octocat/hello-world/blob/"
+        "0123456789abcdef0123456789abcdef01234567/manage.py"
     )
     assert len(manage.symbols) == 1
     assert manage.symbols[0].name == "main"
@@ -137,7 +142,10 @@ def test_save_and_load_file_detail_and_reverse_importers() -> None:
     assert service.imported_by == ("manage.py",)
     assert service.unresolved_imports == ("dynamic.plugin",)
     # Symbols ordered by line ASC
-    assert [s.name for s in service.symbols] == ["DEFAULT_TIMEOUT", "AuthService"]
+    assert [s.name for s in service.symbols] == [
+        "DEFAULT_TIMEOUT",
+        "AuthService",
+    ]
 
 
 def test_save_overwrites_existing_analysis_atomically() -> None:
@@ -221,7 +229,8 @@ def test_reuse_cached_analysis_skips_expired_and_unfinished_analyses() -> None:
     store.save(_sample_analysis("running-1", status="running", created_at=now))
     sample = _sample_analysis()
 
-    assert store.reuse_cached_analysis(sample.repo, sample.sha, now=now) is None
+    assert store.reuse_cached_analysis(
+        sample.repo, sample.sha, now=now) is None
     assert store.get_analysis("running-1")["fromCache"] is False
 
 
@@ -265,6 +274,8 @@ def test_module_and_github_url_helpers() -> None:
     assert infer_module_id("app/auth/views.py") == "app/auth"
     assert infer_module_display_name("app/auth") == "auth"
     assert (
-        build_github_source_url("octocat/hello-world", "abc1234", "/app/main.py", 42)
+        build_github_source_url(
+            "octocat/hello-world", "abc1234", "/app/main.py", 42
+        )
         == "https://github.com/octocat/hello-world/blob/abc1234/app/main.py#L42"
     )

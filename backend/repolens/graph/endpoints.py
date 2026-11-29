@@ -8,7 +8,12 @@ from fastapi import APIRouter, Path, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from repolens.graph.models import DependencyGraph, FileDetail, ImportKind, SymbolKind
+from repolens.graph.models import (
+    DependencyGraph,
+    FileDetail,
+    ImportKind,
+    SymbolKind,
+)
 from repolens.graph.ports import GraphStore
 from repolens.graph.store import GraphStoreError
 
@@ -31,12 +36,16 @@ AnalysisIdPath = Annotated[
 
 
 class ModuleGroupResponse(BaseModel):
+    """Represent ModuleGroupResponse."""
+
     id: str
     name: str
     filePaths: list[str]
 
 
 class FileNodeResponse(BaseModel):
+    """Represent FileNodeResponse."""
+
     path: str
     module: str
     parsed: bool
@@ -44,17 +53,23 @@ class FileNodeResponse(BaseModel):
 
 
 class ImportEdgeResponse(BaseModel):
+    """Represent ImportEdgeResponse."""
+
     source: str
     target: str
 
 
 class DependencyGraphResponse(BaseModel):
+    """Represent DependencyGraphResponse."""
+
     modules: list[ModuleGroupResponse]
     files: list[FileNodeResponse]
     edges: list[ImportEdgeResponse]
 
 
 class SymbolInfoResponse(BaseModel):
+    """Represent SymbolInfoResponse."""
+
     name: str
     kind: SymbolKind
     line: int
@@ -62,6 +77,8 @@ class SymbolInfoResponse(BaseModel):
 
 
 class ImportInfoResponse(BaseModel):
+    """Represent ImportInfoResponse."""
+
     rawName: str
     kind: ImportKind
     targetPath: str | None
@@ -69,6 +86,8 @@ class ImportInfoResponse(BaseModel):
 
 
 class FileDetailResponse(BaseModel):
+    """Represent FileDetailResponse."""
+
     path: str
     module: str
     parsed: bool
@@ -205,6 +224,7 @@ def create_graph_router(store: GraphStore) -> APIRouter:
         summary="Get the dependency graph for an analyzed repository",
     )
     def read_graph(analysis_id: AnalysisIdPath, request: Request) -> Any:
+        """Perform read graph operations."""
         try:
             payload = get_graph_response(store, analysis_id)
         except GraphStoreError as exc:
@@ -224,6 +244,7 @@ def create_graph_router(store: GraphStore) -> APIRouter:
         file_path: str,
         request: Request,
     ) -> Any:
+        """Perform read file detail operations."""
         try:
             payload = get_file_detail_response(store, analysis_id, file_path)
         except GraphStoreError as exc:

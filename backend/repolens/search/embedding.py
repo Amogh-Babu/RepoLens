@@ -27,7 +27,9 @@ MODEL_NAME = "BAAI/bge-small-en-v1.5"
 QUERY_MARKER = "query: "
 # BGE's own instruction for short retrieval queries. BGE embeds passages as
 # they are, with no prefix.
-_BGE_QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+_BGE_QUERY_INSTRUCTION = (
+    "Represent this sentence for searching relevant passages: "
+)
 # A file whose whole passage fits in this many words is one chunk.
 _MAX_CHUNK_WORDS = 200
 # Longer files are split into chunks of names packed up to this many words,
@@ -66,7 +68,9 @@ def effective_cpu_count(
         except (AttributeError, OSError):
             affinity_count = None
 
-    limits = [value for value in (host_count, affinity_count) if value and value > 0]
+    limits = [
+        value for value in (host_count, affinity_count) if value and value > 0
+    ]
     quota: int | None = None
     cpu_max = read_text("/sys/fs/cgroup/cpu.max")
     if cpu_max:
@@ -95,9 +99,13 @@ class Embedder(Protocol):
     """Turn passages and queries into comparable dense vectors."""
 
     @property
-    def model_id(self) -> str: ...
+    def model_id(self) -> str:
+        """Return the embedding model identifier."""
+        ...
 
-    def embed(self, texts: Sequence[str]) -> list[Embedding]: ...
+    def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        """Embed a sequence of texts."""
+        ...
 
 
 class FastEmbedEmbedder:
@@ -120,8 +128,10 @@ class FastEmbedEmbedder:
             raise ValueError("batch_size must be at least 1.")
         self._cache_dir = cache_dir
         self._batch_size = max(1, batch_size or DEFAULT_EMBED_BATCH_SIZE)
-        self._threads = max(1, threads) if threads else min(
-            DEFAULT_MAX_EMBED_THREADS, effective_cpu_count()
+        self._threads = (
+            max(1, threads)
+            if threads
+            else min(DEFAULT_MAX_EMBED_THREADS, effective_cpu_count())
         )
         self._model = None
         self._lock = threading.Lock()
@@ -131,10 +141,12 @@ class FastEmbedEmbedder:
     def model_id(self) -> str:
         # Names the input format too: vectors stored under an earlier format
         # (with "passage: " prefixes) are not compared with these.
+        """Perform model id operations."""
         return f"{MODEL_NAME}+bge-query-instruction"
 
     @property
     def batch_size(self) -> int:
+        """Perform batch size operations."""
         return self._batch_size
 
     @property
@@ -143,6 +155,7 @@ class FastEmbedEmbedder:
         return self._threads
 
     def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        """Perform embed operations."""
         if self._model is None:
             with self._lock:
                 if self._model is None:
@@ -164,13 +177,17 @@ class FastEmbedEmbedder:
         # order nearly every batch is padded to paragraph length. Embedding
         # them shortest first keeps similar lengths together, then the
         # vectors are put back in input order.
-        order = sorted(range(len(inputs)), key=lambda index: len(inputs[index]))
+        order = sorted(
+            range(
+                len(inputs)), key=lambda index: len(
+                inputs[index]))
         vectors: list[Embedding] = [()] * len(inputs)
         with self._inference_lock:
             for index, vector in zip(
                 order,
                 self._model.embed(
-                    [inputs[index] for index in order], batch_size=self._batch_size
+                    [inputs[index] for index in order],
+                    batch_size=self._batch_size,
                 ),
                 strict=True,
             ):
@@ -188,15 +205,19 @@ class HashEmbedder:
 
     @property
     def model_id(self) -> str:
+        """Perform model id operations."""
         return f"hash-v1-{self._dimensions}"
 
     def embed(self, texts: Sequence[str]) -> list[Embedding]:
+        """Perform embed operations."""
         return [self._embed_one(text) for text in texts]
 
     def _embed_one(self, text: str) -> Embedding:
         vector = [0.0] * self._dimensions
         for token in _TOKEN_PATTERN.findall(text.casefold()):
-            digest = hashlib.blake2b(token.encode("utf-8"), digest_size=8).digest()
+            digest = hashlib.blake2b(
+                token.encode("utf-8"), digest_size=8
+            ).digest()
             index = int.from_bytes(digest[:4], "little") % self._dimensions
             vector[index] += 1.0 if digest[4] & 1 else -1.0
         return _normalize(vector)
@@ -219,7 +240,10 @@ class ChunkVectors:
 
     @classmethod
     def empty(cls) -> "ChunkVectors":
-        return cls((), np.zeros(0, dtype=np.int32), (), np.zeros((0, 0), np.float32))
+        """Perform empty operations."""
+        return cls(
+            (), np.zeros(0, dtype=np.int32), (), np.zeros((0, 0), np.float32)
+        )
 
     @classmethod
     def from_pairs(
@@ -258,6 +282,7 @@ class ChunkVectors:
 
     @property
     def dimensions(self) -> int:
+        """Perform dimensions operations."""
         return int(self.matrix.shape[1]) if self.matrix.ndim == 2 else 0
 
     def __len__(self) -> int:
@@ -281,7 +306,10 @@ class ChunkVectors:
         for row in order[first]:
             score = float(scores[row])
             if score > 0:
-                best[self.paths[int(self.path_ids[row])]] = (score, self.texts[row])
+                best[self.paths[int(self.path_ids[row])]] = (
+                    score,
+                    self.texts[row],
+                )
         return best
 
 
@@ -305,7 +333,8 @@ def document_text(document: SearchDocument) -> str:
         *(_expand_words(member) for member in document.members),
         *(_expand_words(reference) for reference in document.references),
     ]
-    return "\n".join(segment.strip() for segment in segments if segment.strip())
+    return "\n".join(segment.strip()
+                     for segment in segments if segment.strip())
 
 
 def document_chunks(document: SearchDocument) -> list[str]:
@@ -354,9 +383,9 @@ def cosine_similarity(left: Embedding, right: Embedding) -> float:
     right_norm = math.sqrt(sum(float(value) * float(value) for value in right))
     if left_norm == 0 or right_norm == 0:
         return 0.0
-    return sum(float(a) * float(b) for a, b in zip(left, right, strict=True)) / (
-        left_norm * right_norm
-    )
+    return sum(
+        float(a) * float(b) for a, b in zip(left, right, strict=True)
+    ) / (left_norm * right_norm)
 
 
 def _expand_words(value: str) -> str:

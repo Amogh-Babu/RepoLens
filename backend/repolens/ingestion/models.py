@@ -64,4 +64,5 @@ class Snapshot:
 
     @property
     def file_count(self) -> int:
+        """Perform file count operations."""
         return len(self.files)

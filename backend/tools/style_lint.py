@@ -26,9 +26,11 @@ class Violation:
 
 def _is_valid_function_name(name):
     """Returns True if a function name follows the naming rules."""
-    return bool(SNAKE_CASE.match(name)
-                or name.startswith("__")
-                or VISITOR_HOOK.match(name))
+    return bool(
+        SNAKE_CASE.match(name)
+        or name.startswith("__")
+        or VISITOR_HOOK.match(name)
+    )
 
 
 def _is_none(node):
@@ -50,22 +52,26 @@ class StyleChecker(ast.NodeVisitor):
     def report(self, node, message):
         """Records a violation tied to an AST node."""
         self.violations.append(
-            Violation(self.path, getattr(node, "lineno", 0), message))
+            Violation(self.path, getattr(node, "lineno", 0), message)
+        )
 
     def visit_FunctionDef(self, node):
         """Checks function naming, docstrings, and default arguments."""
         if not _is_valid_function_name(node.name):
             self.report(node, f"function '{node.name}' should be snake_case")
-        if (ast.get_docstring(node) is None
-                and not node.name.startswith("_")
-                and not node.name.startswith("test_")):
+        if (
+            ast.get_docstring(node) is None
+            and not node.name.startswith("_")
+            and not node.name.startswith("test_")
+        ):
             self.report(
-                node, f"public function '{node.name}' missing docstring")
+                node, f"public function '{node.name}' missing docstring"
+            )
         for default in node.args.defaults + node.args.kw_defaults:
             if isinstance(default, MUTABLE_DEFAULTS):
                 self.report(
-                    default,
-                    f"mutable default argument in '{node.name}'")
+                    default, f"mutable default argument in '{node.name}'"
+                )
         self.generic_visit(node)
 
     visit_AsyncFunctionDef = visit_FunctionDef
@@ -82,9 +88,9 @@ class StyleChecker(ast.NodeVisitor):
         """Flags comparisons to None made with == or !=."""
         for op, comparator in zip(node.ops, node.comparators):
             if isinstance(op, (ast.Eq, ast.NotEq)) and (
-                    _is_none(node.left) or _is_none(comparator)):
-                self.report(
-                    node, "compare to None with 'is' or 'is not'")
+                _is_none(node.left) or _is_none(comparator)
+            ):
+                self.report(node, "compare to None with 'is' or 'is not'")
         self.generic_visit(node)
 
     def visit_ExceptHandler(self, node):
@@ -126,9 +132,13 @@ class StyleChecker(ast.NodeVisitor):
         """Flags physical lines longer than the column limit."""
         for i, line in enumerate(self.lines, start=1):
             if len(line) > MAX_LINE_LENGTH:
-                self.violations.append(Violation(
-                    self.path, i,
-                    f"line is {len(line)} chars (max {MAX_LINE_LENGTH})"))
+                self.violations.append(
+                    Violation(
+                        self.path,
+                        i,
+                        f"line is {len(line)} chars (max {MAX_LINE_LENGTH})",
+                    )
+                )
 
     def run(self, tree):
         """Runs all checks on a parsed module and returns the violations."""
@@ -145,8 +155,7 @@ def lint_file(path):
     try:
         tree = ast.parse(source, filename=path)
     except SyntaxError as err:
-        return [Violation(path, err.lineno or 0,
-                          f"syntax error: {err.msg}")]
+        return [Violation(path, err.lineno or 0, f"syntax error: {err.msg}")]
     return StyleChecker(path, source).run(tree)
 
 

@@ -188,7 +188,8 @@ def test_completed_analysis_end_to_end_contract() -> None:
     )
 
     focused = client.get(
-        "/analyses/flask-1/search", params={"q": "login", "intent": "tests", "limit": 1}
+        "/analyses/flask-1/search",
+        params={"q": "login", "intent": "tests", "limit": 1},
     )
     assert focused.status_code == 200
     assert focused.json()["query"] == "login"
@@ -216,11 +217,15 @@ def test_completed_analysis_end_to_end_contract() -> None:
 
 def test_vague_query_returns_semantic_evidence_over_the_api() -> None:
     class FixedEmbedder:
+        """Represent FixedEmbedder."""
+
         @property
         def model_id(self) -> str:
+            """Perform model id operations."""
             return "api-test"
 
         def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
+            """Perform embed operations."""
             return [
                 (1.0, 0.0)
                 if text.startswith("query:") or "application" in text.casefold()
@@ -238,16 +243,22 @@ def test_vague_query_returns_semantic_evidence_over_the_api() -> None:
                 AnalyzedFile(
                     path="app/runtime.py",
                     module="app",
-                    symbols=(SymbolRecord("boot_web_application", "function", 1),),
+                    symbols=(
+                        SymbolRecord("boot_web_application", "function", 1),
+                    ),
                     comments=(
-                        CommentRecord(1, "Boots the live web application.", "docstring"),
+                        CommentRecord(
+                            1, "Boots the live web application.", "docstring"
+                        ),
                     ),
                 ),
                 AnalyzedFile(
                     path="app/invoices.py",
                     module="app",
                     comments=(
-                        CommentRecord(1, "Calculates invoice totals.", "docstring"),
+                        CommentRecord(
+                            1, "Calculates invoice totals.", "docstring"
+                        ),
                     ),
                 ),
             ),

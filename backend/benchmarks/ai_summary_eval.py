@@ -15,7 +15,8 @@ as AI-generated and carry evidence links.
 
 Run it from `backend/`:
 
-    python -m benchmarks.ai_summary_eval            # scripted answers + baseline
+    python -m benchmarks.ai_summary_eval            # scripted answers +\
+    baseline
     python -m benchmarks.ai_summary_eval --live     # the configured real model
 
 `--live` sends the fixture files to the configured provider and needs
@@ -35,7 +36,11 @@ from repolens.ai import AiConfig, CodeSummaryService
 from repolens.ai.errors import SummaryError
 from repolens.ai.models import CodeSummaryContext, ProviderResult
 from repolens.ai.source import validate_repo_path
-from repolens.analysis import AnalysisService, classify_imports, to_analyzed_files
+from repolens.analysis import (
+    AnalysisService,
+    classify_imports,
+    to_analyzed_files,
+)
 from repolens.graph import AnalysisRecord, SqliteGraphStore
 from repolens.onboarding.service import _summary as deterministic_summary
 
@@ -46,20 +51,28 @@ REPO_DIR = FIXTURE_DIR / "repo"
 ANALYSIS_ID = "analysis-aieval000001"
 SHA = "a1" * 20
 
-# Small enough that `big_report.py` is only partly sent, as `expected.json` assumes.
+# Small enough that `big_report.py` is only partly sent, as `expected.json`
+# assumes.
 EVAL_MAX_INPUT_CHARS = 2_000
 
 
 def load_expected() -> dict[str, Any]:
-    return json.loads((FIXTURE_DIR / "expected.json").read_text(encoding="utf-8"))
+    """Perform load expected operations."""
+    return json.loads(
+        (FIXTURE_DIR / "expected.json").read_text(encoding="utf-8")
+    )
 
 
 def load_answers() -> dict[str, Any]:
-    return json.loads((FIXTURE_DIR / "answers.json").read_text(encoding="utf-8"))
+    """Perform load answers operations."""
+    return json.loads(
+        (FIXTURE_DIR / "answers.json").read_text(encoding="utf-8")
+    )
 
 
 def build_store(repo_url: str) -> SqliteGraphStore:
-    """Analyze the fixture through the production path into an in-memory store."""
+    """Analyze the fixture through the production path into an in-memory
+    store."""
     analysis = AnalysisService().analyze_repository(REPO_DIR)
     store = SqliteGraphStore()
     store.save(
@@ -82,6 +95,7 @@ class FixtureSourceFetcher:
         self.requests: list[tuple[str, str, str]] = []
 
     def fetch(self, repo_url: str, sha: str, path: str) -> str:
+        """Perform fetch operations."""
         self.requests.append((repo_url, sha, path))
         safe = validate_repo_path(path)
         return (REPO_DIR / safe).read_text(encoding="utf-8")
@@ -94,15 +108,18 @@ class ScriptedProvider:
         self._answers = answers
         self.calls: list[tuple[str, tuple[str, ...]]] = []
 
-    def summarize(
-        self, context: CodeSummaryContext, repair_feedback: tuple[str, ...] = ()
-    ) -> ProviderResult:
+    def summarize(self, context: CodeSummaryContext,
+                  repair_feedback: tuple[str, ...] = ()) -> ProviderResult:
+        """Perform summarize operations."""
         self.calls.append((context.path, repair_feedback))
-        return ProviderResult(payload=dict(self._answers[context.path]), model="scripted")
+        return ProviderResult(
+            payload=dict(self._answers[context.path]), model="scripted"
+        )
 
 
 def patched_answers(bad_case: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    """Return the good answers with one file's answer replaced by a bad variant."""
+    """Return the good answers with one file's answer replaced by
+        a bad variant."""
     answers = load_answers()["good"]
     path = bad_case["path"]
     return {**answers, path: {**answers[path], **bad_case["patch"]}}
@@ -127,6 +144,7 @@ class CaseResult:
 
     @property
     def passed(self) -> bool:
+        """Perform passed operations."""
         return (
             self.error is None
             and not self.missing_behaviors
@@ -164,18 +182,33 @@ def _quoted_contradiction(text: str, phrase: str) -> bool:
         low = sentence.casefold()
         if phrase.casefold() not in low:
             continue
-        attributed = any(word in low for word in ("docstring", "comment", "documentation"))
-        refuted = any(word in low for word in (
-            "contradict", "misleading", "incorrect", "inaccurate", "false",
-            "actually", "however", "but the code", "but the implementation",
-            "does not", "not true", "rather than",
-        ))
+        attributed = any(
+            word in low for word in ("docstring", "comment", "documentation")
+        )
+        refuted = any(
+            word in low
+            for word in (
+                "contradict",
+                "misleading",
+                "incorrect",
+                "inaccurate",
+                "false",
+                "actually",
+                "however",
+                "but the code",
+                "but the implementation",
+                "does not",
+                "not true",
+                "rather than",
+            )
+        )
         if not (attributed and refuted):
             return False
     return True
 
 
-def _score_text(result: CaseResult, text: str, case: Mapping[str, Any]) -> None:
+def _score_text(result: CaseResult, text: str,
+                case: Mapping[str, Any]) -> None:
     folded = text.casefold()
     groups = case["behaviors"]
     result.behaviors_total = len(groups)
@@ -185,8 +218,10 @@ def _score_text(result: CaseResult, text: str, case: Mapping[str, Any]) -> None:
         else:
             result.missing_behaviors.append(group)
     result.forbidden_hits = [
-        phrase for phrase in case["forbidden"]
-        if phrase.casefold() in folded and not _quoted_contradiction(text, phrase)
+        phrase
+        for phrase in case["forbidden"]
+        if phrase.casefold() in folded
+        and not _quoted_contradiction(text, phrase)
     ]
 
 
@@ -199,7 +234,9 @@ def _delegated_side_effect_is_supported(
     delegates to another module. An unlisted kind, or a citation that does not
     contain that call, remains an unexpected side effect.
     """
-    allowed = case.get("delegatedSideEffectCalls", {}).get(effect.get("kind"), [])
+    allowed = case.get("delegatedSideEffectCalls", {}).get(
+        effect.get("kind"), []
+    )
     if not allowed:
         return False
     source_lines = (REPO_DIR / path).read_text(encoding="utf-8").splitlines()
@@ -208,35 +245,52 @@ def _delegated_side_effect_is_supported(
         return False
     if start < 1 or end < start or end > len(source_lines):
         return False
-    cited = "\n".join(source_lines[start - 1:end])
+    cited = "\n".join(source_lines[start - 1: end])
     return any(call in cited for call in allowed)
 
 
-def evaluate_summary(path: str, summary: Mapping[str, Any], case: Mapping[str, Any]) -> CaseResult:
+def evaluate_summary(
+    path: str, summary: Mapping[str, Any], case: Mapping[str, Any]
+) -> CaseResult:
     """Score a structured summary (the API's `summary` object) for one file."""
     result = CaseResult(path=path)
     _score_text(result, _claims_text(summary), case)
     named = {item["name"] for item in summary.get("keySymbols", [])}
-    result.missing_symbols = [name for name in case["keySymbols"] if name not in named]
-    listed = {(item["path"], item["relationship"]) for item in summary.get("dependencies", [])}
+    result.missing_symbols = [
+        name for name in case["keySymbols"] if name not in named
+    ]
+    listed = {
+        (item["path"], item["relationship"])
+        for item in summary.get("dependencies", [])
+    }
     result.missing_dependencies = [
         list(dep) for dep in case["dependencies"] if tuple(dep) not in listed
     ]
     reported = {item["kind"] for item in summary.get("sideEffects", [])}
     expected = set(case["sideEffectKinds"])
     result.missing_side_effects = sorted(expected - reported)
-    result.unexpected_side_effects = sorted({
-        item["kind"] for item in summary.get("sideEffects", [])
-        if item["kind"] not in expected
-        and not _delegated_side_effect_is_supported(path, item, case)
-    })
+    result.unexpected_side_effects = sorted(
+        {
+            item["kind"]
+            for item in summary.get("sideEffects", [])
+            if item["kind"] not in expected
+            and not _delegated_side_effect_is_supported(path, item, case)
+        }
+    )
     if case["mustFlagContradiction"]:
         uncertainties = " ".join(summary.get("uncertainties", [])).casefold()
         result.contradiction_flagged = "docstring" in uncertainties and any(
-            word in uncertainties for word in (
-                "contradict", "but the code", "but the implementation",
-                "does not match", "misleading", "incorrect", "inaccurate",
-                "actually", "rather than",
+            word in uncertainties
+            for word in (
+                "contradict",
+                "but the code",
+                "but the implementation",
+                "does not match",
+                "misleading",
+                "incorrect",
+                "inaccurate",
+                "actually",
+                "rather than",
             )
         )
     wanted = case.get("coverageUnderTestBudget", "complete")
@@ -244,7 +298,9 @@ def evaluate_summary(path: str, summary: Mapping[str, Any], case: Mapping[str, A
     return result
 
 
-def evaluate_text_only(path: str, text: str, case: Mapping[str, Any]) -> CaseResult:
+def evaluate_text_only(
+    path: str, text: str, case: Mapping[str, Any]
+) -> CaseResult:
     """Score a plain one-line description (the deterministic baseline)."""
     result = CaseResult(path=path)
     _score_text(result, text, case)
@@ -252,13 +308,20 @@ def evaluate_text_only(path: str, text: str, case: Mapping[str, Any]) -> CaseRes
 
 
 def deterministic_baseline(store: SqliteGraphStore) -> dict[str, str]:
-    """Return the overview's existing deterministic description of every file."""
+    """Return the overview's existing deterministic description of
+        every file."""
     graph = store.get_graph(ANALYSIS_ID)
-    documents = {doc.path: doc for doc in store.get_search_documents(ANALYSIS_ID)}
-    dependents: dict[str, set[str]] = {node.path: set() for node in graph.files}
+    documents = {
+        doc.path: doc for doc in store.get_search_documents(ANALYSIS_ID)
+    }
+    dependents: dict[str, set[str]] = {
+        node.path: set() for node in graph.files}
     for edge in graph.edges:
         dependents[edge.target].add(edge.source)
-    return {path: deterministic_summary(path, documents, dependents) for path in dependents}
+    return {
+        path: deterministic_summary(path, documents, dependents)
+        for path in dependents
+    }
 
 
 def run_service(
@@ -276,56 +339,85 @@ def run_service(
         try:
             payload = service.generate_summary(ANALYSIS_ID, path)
         except SummaryError as error:
-            ai_results[path] = CaseResult(path=path, error=f"{error.code}: {error.message}")
+            ai_results[path] = CaseResult(
+                path=path, error=f"{error.code}: {error.message}"
+            )
             continue
         ai_results[path] = evaluate_summary(path, payload["summary"], case)
     return ai_results, baseline_results
 
 
-def _table(ai: Mapping[str, CaseResult], baseline: Mapping[str, CaseResult]) -> str:
-    rows = ["| file | AI behaviors | AI pass | baseline behaviors | baseline pass |", "| --- | ---: | :---: | ---: | :---: |"]
+def _table(
+    ai: Mapping[str, CaseResult], baseline: Mapping[str, CaseResult]
+) -> str:
+    rows = [
+        "| file | AI behaviors | AI pass | baseline behaviors | "
+        "baseline pass |",
+        "| --- | ---: | :---: | ---: | :---: |",
+    ]
     for path, result in ai.items():
         base = baseline[path]
         rows.append(
             f"| `{path}` | {result.behaviors_hit}/{result.behaviors_total} | "
-            f"{'yes' if result.passed else 'no'} | {base.behaviors_hit}/{base.behaviors_total} | "
+            f"{'yes' if result.passed else 'no'} | "
+            f"{base.behaviors_hit}/{base.behaviors_total} | "
             f"{'yes' if base.passed else 'no'} |"
         )
     passed = sum(result.passed for result in ai.values())
     base_passed = sum(result.passed for result in baseline.values())
-    rows.append(f"| **total** | | **{passed}/{len(ai)}** | | **{base_passed}/{len(baseline)}** |")
+    rows.append(
+        f"| **total** | | **{passed}/{len(ai)}** | | "
+        f"**{base_passed}/{len(baseline)}** |"
+    )
     return "\n".join(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Perform main operations."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Summarize with the configured real provider (sends fixture source to it).",
+        help="Summarize with the configured real provider (sends fixture\
+        source to \
+            it).",
     )
     args = parser.parse_args(argv)
 
     if args.live:
         config = AiConfig.from_environment()
         if not config.active:
-            print("--live needs REPOLENS_AI_ENABLED=true and OPENAI_API_KEY.", file=sys.stderr)
+            print(
+                "--live needs REPOLENS_AI_ENABLED=true and OPENAI_API_KEY.",
+                file=sys.stderr,
+            )
             return 2
         live_config = AiConfig(
             **{**config.__dict__, "max_input_chars": EVAL_MAX_INPUT_CHARS}
         )
 
         def factory(store: SqliteGraphStore) -> CodeSummaryService:
-            return CodeSummaryService(store, live_config, fetcher=FixtureSourceFetcher())
+            """Perform factory operations."""
+            return CodeSummaryService(
+                store, live_config, fetcher=FixtureSourceFetcher()
+            )
 
         label = f"live model {live_config.model}"
     else:
         answers = load_answers()["good"]
 
         def factory(store: SqliteGraphStore) -> CodeSummaryService:
-            config = AiConfig(enabled=True, api_key="offline", max_input_chars=EVAL_MAX_INPUT_CHARS)
+            """Perform factory operations."""
+            config = AiConfig(
+                enabled=True,
+                api_key="offline",
+                max_input_chars=EVAL_MAX_INPUT_CHARS,
+            )
             return CodeSummaryService(
-                store, config, provider=ScriptedProvider(answers), fetcher=FixtureSourceFetcher()
+                store,
+                config,
+                provider=ScriptedProvider(answers),
+                fetcher=FixtureSourceFetcher(),
             )
 
         label = "scripted answers (NOT a real model)"

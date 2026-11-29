@@ -10,7 +10,11 @@ from typing import Any
 
 from repolens.ai import AiConfig, CodeSummaryService
 from repolens.ai.models import CodeSummaryContext, ProviderResult, ProviderUsage
-from repolens.analysis import AnalysisService, classify_imports, to_analyzed_files
+from repolens.analysis import (
+    AnalysisService,
+    classify_imports,
+    to_analyzed_files,
+)
 from repolens.analysis.models import RepositoryAnalysis
 from repolens.graph import AnalysisRecord, SqliteGraphStore
 
@@ -19,7 +23,7 @@ REPO_URL = "https://github.com/repolens-fixtures/tokens"
 SHA = "c0ffee" + "0" * 34
 ANALYSIS_ID = "analysis-ai0000000001"
 
-AUTH_SOURCE = '''\
+AUTH_SOURCE = """\
 import hmac
 import time
 
@@ -35,7 +39,8 @@ def sign(user_id, ttl=60):
 
 def check(token):
     user_id, expires, mac = token.rsplit(":", 2)
-    good = hmac.new(SECRET, f"{user_id}:{expires}".encode(), "sha256").hexdigest()
+    good = hmac.new(SECRET, f"{user_id}:{expires}".encode(),\
+    "sha256").hexdigest()
     if not hmac.compare_digest(good, mac) or int(expires) < time.time():
         return None
     return user_id
@@ -49,7 +54,7 @@ class Sessions:
         token = sign(user_id)
         self.active[token] = user_id
         return token
-'''
+"""
 
 CONFIG_SOURCE = 'SECRET = b"dev"\n'
 MAIN_SOURCE = "from app.auth import Sessions\n\nSESSIONS = Sessions()\n"
@@ -71,12 +76,14 @@ def seed_store(
     sha: str = SHA,
     expires_in: float = 3600.0,
 ) -> SqliteGraphStore:
-    """Analyze in-memory `sources` like the pipeline does and store the result."""
+    """Analyze in-memory `sources` like the pipeline does and store the
+    result."""
     import time
 
     service = AnalysisService()
     parsed = tuple(
-        service.analyze_source(path, text) for path, text in sorted(sources.items())
+        service.analyze_source(path, text)
+        for path, text in sorted(sources.items())
     )
     analysis = RepositoryAnalysis(root="/fixture", files=parsed)
     target = store if store is not None else SqliteGraphStore()
@@ -104,6 +111,7 @@ class FakeFetcher:
         self.requests: list[tuple[str, str, str]] = []
 
     def fetch(self, repo_url: str, sha: str, path: str) -> str:
+        """Perform fetch operations."""
         self.requests.append((repo_url, sha, path))
         return self.sources[path]
 
@@ -122,7 +130,9 @@ class FakeProvider:
     def __init__(
         self,
         *answers: Answer,
-        usage: ProviderUsage = ProviderUsage(input_tokens=1200, output_tokens=300),
+        usage: ProviderUsage = ProviderUsage(
+            input_tokens=1200, output_tokens=300
+        ),
         gate: threading.Event | None = None,
     ) -> None:
         self._answers = list(answers)
@@ -132,9 +142,9 @@ class FakeProvider:
         self.calls: list[tuple[CodeSummaryContext, tuple[str, ...]]] = []
         self.started = threading.Event()
 
-    def summarize(
-        self, context: CodeSummaryContext, repair_feedback: tuple[str, ...] = ()
-    ) -> ProviderResult:
+    def summarize(self, context: CodeSummaryContext,
+                  repair_feedback: tuple[str, ...] = ()) -> ProviderResult:
+        """Perform summarize operations."""
         with self._lock:
             self.calls.append((context, repair_feedback))
             index = min(len(self.calls), len(self._answers)) - 1
@@ -146,34 +156,74 @@ class FakeProvider:
             raise answer
         if callable(answer):
             answer = answer(context)
-        return ProviderResult(payload=dict(answer), model="fake-model", usage=self._usage)
+        return ProviderResult(
+            payload=dict(answer), model="fake-model", usage=self._usage
+        )
 
 
 def good_auth_answer(**overrides: Any) -> dict[str, Any]:
-    """A correct summary of `AUTH_SOURCE`, as a well-behaved model would answer."""
+    """A correct summary of `AUTH_SOURCE`, as a well-behaved model
+        would answer."""
     answer: dict[str, Any] = {
-        "summary": "Signs and checks expiring HMAC tokens and keeps an in-memory registry of open sessions.",
+        "summary": "Signs and checks expiring HMAC tokens and keeps an in-\
+        memory registry \
+            of open sessions.",
         "purpose": "Token-based authentication for the app.",
         "responsibilities": [
             "Signs `user_id:expires` payloads with HMAC-SHA256 using `SECRET`.",
-            "Rejects tokens whose signature does not match or that have expired.",
-            "Opens sessions by issuing a token and recording it in `Sessions.active`.",
+            "Rejects tokens whose signature does not match or that have\
+            expired.\
+                ",
+            "Opens sessions by issuing a token and recording it in `Sessions.\
+                active`.",
         ],
         "keySymbols": [
-            {"name": "sign", "kind": "function", "description": "Issues a signed token.", "line": 7},
-            {"name": "check", "kind": "function", "description": "Validates a token.", "line": 14},
-            {"name": "Sessions", "kind": "class", "description": "Session registry.", "line": 22},
-            {"name": "Sessions.open", "kind": "method", "description": "Starts a session.", "line": 26},
+            {
+                "name": "sign",
+                "kind": "function",
+                "description": "Issues a signed token.",
+                "line": 7,
+            },
+            {
+                "name": "check",
+                "kind": "function",
+                "description": "Validates a token.",
+                "line": 14,
+            },
+            {
+                "name": "Sessions",
+                "kind": "class",
+                "description": "Session registry.",
+                "line": 22,
+            },
+            {
+                "name": "Sessions.open",
+                "kind": "method",
+                "description": "Starts a session.",
+                "line": 26,
+            },
         ],
         "dependencies": [
-            {"path": "app/config.py", "relationship": "imports", "description": "The signing secret."},
-            {"path": "main.py", "relationship": "importedBy", "description": "Creates the session registry."},
+            {
+                "path": "app/config.py",
+                "relationship": "imports",
+                "description": "The signing secret.",
+            },
+            {
+                "path": "main.py",
+                "relationship": "importedBy",
+                "description": "Creates the session registry.",
+            },
         ],
         "sideEffects": [],
         "uncertainties": [],
         "evidence": [
             {"startLine": 7, "endLine": 11, "description": "Token signing."},
-            {"startLine": 14, "endLine": 19, "description": "Signature and expiry check."},
+            {
+                "startLine": 14,
+                "endLine": 19,
+                "description": "Signature and expiry check.",
+            },
         ],
         "coverage": "complete",
     }
@@ -189,14 +239,20 @@ def make_service(
     **config: Any,
 ) -> CodeSummaryService:
     """Build an enabled service around fakes; `config` overrides `AiConfig`."""
-    settings: dict[str, Any] = {"enabled": True, "api_key": "test-key", **config}
+    settings: dict[str, Any] = {
+        "enabled": True,
+        "api_key": "test-key",
+        **config,
+    }
     kwargs: dict[str, Any] = {}
     if clock is not None:
         kwargs["clock"] = clock
     return CodeSummaryService(
         store,
         AiConfig(**settings),
-        provider=provider if provider is not None else FakeProvider(good_auth_answer()),
+        provider=provider
+        if provider is not None
+        else FakeProvider(good_auth_answer()),
         fetcher=fetcher if fetcher is not None else FakeFetcher(),
         slot_wait_seconds=0.2,
         **kwargs,

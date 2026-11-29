@@ -13,3 +13,8 @@ __all__ = [
     "DEFAULT_MAX_CONCURRENT_ANALYSES",
     "PipelineAnalysisRunner",
 ]
+
+_imported_names = (
+    DEFAULT_MAX_CONCURRENT_ANALYSES,
+    PipelineAnalysisRunner,
+)

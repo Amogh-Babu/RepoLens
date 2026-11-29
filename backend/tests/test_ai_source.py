@@ -22,7 +22,11 @@ REPO = "https://github.com/owner/repo"
 
 
 class Opener:
-    def __init__(self, body: bytes = b"x = 1\n", error: Exception | None = None) -> None:
+    """Represent Opener."""
+
+    def __init__(
+        self, body: bytes = b"x = 1\n", error: Exception | None = None
+    ) -> None:
         self.body = body
         self.error = error
         self.urls: list[str] = []
@@ -37,7 +41,13 @@ class Opener:
 def test_the_url_is_pinned_to_the_commit_on_the_raw_host() -> None:
     url = build_raw_url(REPO, SHA.upper(), "pkg/my module.py")
 
-    assert url == f"https://raw.githubusercontent.com/owner/repo/{SHA}/pkg/my%20module.py"
+    assert (
+        url
+        == (
+            f"https://raw.githubusercontent.com/owner/repo/{SHA}/"
+            "pkg/my%20module.py"
+        )
+    )
     assert is_allowed_raw_url(url)
 
 
@@ -85,7 +95,9 @@ def test_the_raw_host_allowlist(url: str, allowed: bool) -> None:
 def test_redirects_off_the_raw_host_are_refused() -> None:
     handler = _RawHostRedirectHandler()
     with pytest.raises(urllib.error.HTTPError):
-        handler.redirect_request(None, None, 302, "Found", {}, "https://evil.example.com/a.py")
+        handler.redirect_request(
+            None, None, 302, "Found", {}, "https://evil.example.com/a.py"
+        )
 
 
 def test_fetch_decodes_utf8_and_strips_a_bom() -> None:
@@ -94,14 +106,16 @@ def test_fetch_decodes_utf8_and_strips_a_bom() -> None:
     text = GitHubRawSourceFetcher(url_opener=opener).fetch(REPO, SHA, "a.py")
 
     assert text == "name = 'café'\n"
-    assert opener.urls == [f"https://raw.githubusercontent.com/owner/repo/{SHA}/a.py"]
+    assert opener.urls == [
+        f"https://raw.githubusercontent.com/owner/repo/{SHA}/a.py"
+    ]
 
 
 def test_oversized_binary_and_non_utf8_files_are_rejected() -> None:
     with pytest.raises(SourceRejectedError, match="larger"):
-        GitHubRawSourceFetcher(url_opener=Opener(b"x" * 11), max_file_bytes=10).fetch(
-            REPO, SHA, "a.py"
-        )
+        GitHubRawSourceFetcher(
+            url_opener=Opener(b"x" * 11), max_file_bytes=10
+        ).fetch(REPO, SHA, "a.py")
     with pytest.raises(SourceRejectedError, match="binary"):
         decode_source(b"\x7fELF\x00\x01")
     with pytest.raises(SourceRejectedError, match="UTF-8"):
@@ -110,19 +124,31 @@ def test_oversized_binary_and_non_utf8_files_are_rejected() -> None:
 
 @pytest.mark.parametrize(
     "status, code, http_status",
-    [(404, "SOURCE_NOT_FOUND", 404), (403, "SOURCE_RATE_LIMITED", 429), (429, "SOURCE_RATE_LIMITED", 429), (500, "SOURCE_UNAVAILABLE", 502)],
+    [
+        (404, "SOURCE_NOT_FOUND", 404),
+        (403, "SOURCE_RATE_LIMITED", 429),
+        (429, "SOURCE_RATE_LIMITED", 429),
+        (500, "SOURCE_UNAVAILABLE", 502),
+    ],
 )
-def test_github_failures_become_summary_errors(status: int, code: str, http_status: int) -> None:
-    error = urllib.error.HTTPError("u", status, "x", {}, None)  # type: ignore[arg-type]
+def test_github_failures_become_summary_errors(
+    status: int, code: str, http_status: int
+) -> None:
+    error = urllib.error.HTTPError(
+        "u", status, "x", {}, None)  # type: ignore[arg-type]
     with pytest.raises(SourceFetchError) as caught:
-        GitHubRawSourceFetcher(url_opener=Opener(error=error)).fetch(REPO, SHA, "a.py")
+        GitHubRawSourceFetcher(url_opener=Opener(error=error)).fetch(
+            REPO, SHA, "a.py"
+        )
 
     assert (caught.value.code, caught.value.status_code) == (code, http_status)
 
 
 def test_timeouts_and_unreachable_github_are_reported() -> None:
     with pytest.raises(SourceFetchError) as caught:
-        GitHubRawSourceFetcher(url_opener=Opener(error=TimeoutError())).fetch(REPO, SHA, "a.py")
+        GitHubRawSourceFetcher(url_opener=Opener(error=TimeoutError())).fetch(
+            REPO, SHA, "a.py"
+        )
     assert caught.value.status_code == 504
     with pytest.raises(SourceFetchError):
         GitHubRawSourceFetcher(
@@ -130,16 +156,23 @@ def test_timeouts_and_unreachable_github_are_reported() -> None:
         ).fetch(REPO, SHA, "a.py")
 
 
-def test_the_default_opener_sends_no_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_default_opener_sends_no_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
     sent: list[dict[str, str]] = []
 
     class Recorder:
+        """Represent Recorder."""
+
         def open(self, request, timeout):  # noqa: ANN001
+            """Perform open operations."""
             sent.append(dict(request.header_items()))
             return io.BytesIO(b"x = 1\n")
 
-    monkeypatch.setattr("urllib.request.build_opener", lambda *handlers: Recorder())
+    monkeypatch.setattr(
+        "urllib.request.build_opener", lambda *handlers: Recorder()
+    )
     GitHubRawSourceFetcher().fetch(REPO, SHA, "a.py")
 
     assert sent and not any("Authorization" in headers for headers in sent)

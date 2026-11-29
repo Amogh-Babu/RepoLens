@@ -82,7 +82,9 @@ def test_every_analyzed_file_is_labeled(layout: str) -> None:
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_every_label_is_well_formed(layout: str) -> None:
     """A label names a valid kind, and a target only where a target belongs."""
-    for (path, raw_name), (kind, target) in expected_classifications(layout).items():
+    for (path, raw_name), (kind, target) in expected_classifications(
+        layout
+    ).items():
         where = f"{layout}:{path}:{raw_name}"
         assert kind in VALID_KINDS, where
         assert raw_name, where
@@ -99,9 +101,13 @@ def test_every_internal_label_points_at_a_file_the_layout_contains(
     """An internal label naming no real file could never be satisfied."""
     repo = LAYOUTS_ROOT / layout / "repo"
 
-    for (path, raw_name), (kind, target) in expected_classifications(layout).items():
+    for (path, raw_name), (kind, target) in expected_classifications(
+        layout
+    ).items():
         if kind == "internal":
-            assert (repo / target).is_file(), f"{layout}:{path}:{raw_name} -> {target}"
+            assert (repo / target).is_file(), (
+                f"{layout}:{path}:{raw_name} -> {target}"
+            )
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
@@ -116,9 +122,13 @@ def test_the_classifier_emits_a_classification_for_every_labeled_reference(
 
 
 @pytest.mark.parametrize("layout", LAYOUTS)
-def test_no_classification_is_left_as_the_parser_reported_it(layout: str) -> None:
+def test_no_classification_is_left_as_the_parser_reported_it(
+    layout: str,
+) -> None:
     """Every import reaches the classifier: an internal kind needs a target."""
-    for (path, raw_name), (kind, target) in actual_classifications(layout).items():
+    for (path, raw_name), (kind, target) in actual_classifications(
+        layout
+    ).items():
         where = f"{layout}:{path}:{raw_name}"
         assert kind in VALID_KINDS, where
         assert (target is None) == (kind == "unresolved"), where
@@ -131,7 +141,9 @@ def test_the_measurement_reproduces_the_recorded_numbers(
     assert to_record(measurement) == load_record()
 
 
-def test_overall_accuracy_is_85_of_85_references(measurement: Measurement) -> None:
+def test_overall_accuracy_is_85_of_85_references(
+    measurement: Measurement,
+) -> None:
     """Spelled out, so a change to the recorded file alone cannot hide drift."""
     total = measurement.total
 
@@ -146,7 +158,9 @@ def test_every_layout_but_the_collision_classifies_perfectly(
     measurement: Measurement,
 ) -> None:
     perfect = {
-        score.layout for score in measurement.scores if score.correct == score.labeled
+        score.layout
+        for score in measurement.scores
+        if score.correct == score.labeled
     }
 
     assert perfect == set(EXPECTED_LAYOUTS)
@@ -186,6 +200,14 @@ def test_measuring_the_fixtures_does_not_import_them() -> None:
         name
         for name in sys.modules
         if name.split(".")[0]
-        in {"shopfront", "telemetry", "library", "store", "app", "pkg", "service_a"}
+        in {
+            "shopfront",
+            "telemetry",
+            "library",
+            "store",
+            "app",
+            "pkg",
+            "service_a",
+        }
     }
     assert not [path for path in sys.path if "import_classification" in path]

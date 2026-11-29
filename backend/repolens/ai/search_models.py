@@ -18,7 +18,12 @@ from typing import Annotated
 
 from pydantic import Field
 
-from repolens.ai.models import ParagraphText, RepoPath, SentenceText, _CamelModel
+from repolens.ai.models import (
+    ParagraphText,
+    RepoPath,
+    SentenceText,
+    _CamelModel,
+)
 
 
 # Bump when `SearchOverview` changes shape, so cached overviews in the old
@@ -82,6 +87,7 @@ class SearchOverviewContext:
 
     @property
     def paths(self) -> tuple[str, ...]:
+        """Perform paths operations."""
         return tuple(item.path for item in self.files)
 
     @property
