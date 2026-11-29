@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Literal
 
+from repolens import file_categories
 from repolens.search.embedding import (
     QUERY_MARKER,
     Embedder,
@@ -39,6 +40,9 @@ _RRF_K = 60
 _KEYWORD_RRF_WEIGHT = 8
 _SEMANTIC_RRF_WEIGHT = 4
 _SEMANTIC_RESULT_LIMIT = 100
+# BGE similarities are not probabilities; weak positive values are common
+# even for unrelated queries. Keyword matches remain eligible independently.
+_MIN_SEMANTIC_SIMILARITY = 0.55
 _MAX_READING_LIST_RESULTS = 20
 SearchIntent = Literal["implementation", "configuration", "tests"]
 # How much a reading goal moves the files it is about, up or down.
@@ -107,9 +111,10 @@ class SearchService:
         """Perform search operations."""
         terms = self._topic_terms(self._parse_query(query))
         self._validate_pagination(offset, limit)
+        all_documents = list(self._index.get_search_documents(analysis_id))
         documents = [
             document
-            for document in self._index.get_search_documents(analysis_id)
+            for document in all_documents
             if intent == "tests" or not self._is_test_path(document.path)
         ]
         documents_by_path = {document.path: document for document in documents}
@@ -139,6 +144,10 @@ class SearchService:
             if include_semantic
             else {}
         )
+        semantic_scores = {
+            path: match for path, match in semantic_scores.items()
+            if match[0] >= _MIN_SEMANTIC_SIMILARITY
+        }
         keyword_paths = set(keyword_scores)
         keyword_order = sorted(
             keyword_scores,
@@ -224,8 +233,16 @@ class SearchService:
             ranked,
             candidates,
             prioritize_relevance=bool(semantic_scores or intent),
+            semantic_only_scores={
+                path: score for path, (score, _) in semantic_scores.items()
+                if path not in keyword_paths and intent is None
+            },
+            keyword_scores=(
+                keyword_scores if semantic_scores and intent is None else {}
+            ),
         )
-        page_results = tuple(ordered[offset: offset + limit])
+        ordered, test_recommendations = self._task_roles(ordered, all_documents)
+        page_results = tuple(ordered[offset : offset + limit])
         return SearchPage(
             results=page_results,
             total=len(ordered),
@@ -233,10 +250,78 @@ class SearchService:
             limit=limit,
             has_more=offset + len(page_results) < len(ordered),
             matched_paths=tuple(result.path for result in ordered),
-            semantic_status=self._semantic_status(
-                analysis_id, include_semantic
+            semantic_status=self._semantic_status(analysis_id, include_semantic),
+            test_recommendations=test_recommendations,
+        )
+
+    @staticmethod
+    def _task_roles(
+        ordered: list[RankedFile], documents: list[SearchDocument]
+    ) -> tuple[list[RankedFile], tuple[str, ...]]:
+        """Classify matching dependencies and suggest direct test importers.
+
+        Args:
+            ordered: Ranked search results in reading order.
+            documents: Searchable files, including tests.
+
+        Returns:
+            The results with suggested roles and paths of related tests.
+        """
+        non_tests = {
+            result.path: result
+            for result in ordered
+            if not SearchService._is_test_path(result.path)
+            and file_categories.file_category(result.path) != "test"
+        }
+        if not non_tests:
+            return ordered, ()
+        documents_by_path = {document.path: document for document in documents}
+        dependencies: dict[str, set[str]] = {path: set() for path in non_tests}
+        for path in non_tests:
+            for importer in documents_by_path[path].depended_on_by:
+                if importer in non_tests and importer != path:
+                    dependencies[importer].add(path)
+        used_as_dependency = set().union(*dependencies.values())
+        targets = [
+            result for path, result in non_tests.items()
+            if path not in used_as_dependency
+        ]
+        # A cycle has no leaf; choose its strongest match deterministically.
+        target = min(
+            targets or list(non_tests.values()),
+            key=lambda result: (
+                -result.score, result.path.casefold(), result.path
             ),
         )
+        prerequisites: set[str] = set()
+        pending = list(dependencies[target.path])
+        while pending:
+            path = pending.pop()
+            if path == target.path or path in prerequisites:
+                continue
+            prerequisites.add(path)
+            pending.extend(dependencies[path])
+        tests = sorted(
+            (
+                path for path in documents_by_path[target.path].depended_on_by
+                if (
+                    path in documents_by_path
+                    and file_categories.file_category(path) == "test"
+                )
+            ),
+            key=lambda path: (path.casefold(), path),
+        )[:_MAX_READING_LIST_RESULTS]
+        classified = []
+        for result in ordered:
+            role: Literal["prerequisite", "edit", "test"] | None = None
+            if result.path == target.path:
+                role = "edit"
+            elif result.path in prerequisites:
+                role = "prerequisite"
+            elif result.path in tests:
+                role = "test"
+            classified.append(replace(result, role=role))
+        return classified, tuple(tests)
 
     def _semantic_status(
         self, analysis_id: str, include_semantic: bool
@@ -340,6 +425,8 @@ class SearchService:
         ],
         *,
         prioritize_relevance: bool = False,
+        semantic_only_scores: dict[str, float] | None = None,
+        keyword_scores: dict[str, float] | None = None,
     ) -> list[RankedFile]:
         """Order results by relevance and dependencies, explaining each\
         position.
@@ -350,18 +437,12 @@ class SearchService:
         only import cycles remain, the strongest remaining match goes first.
         """
         results_by_path = {result.path: result for result in ranked}
-        dependents: dict[str, set[str]] = {
-            path: set() for path in results_by_path
-        }
-        prerequisites: dict[str, set[str]] = {
-            path: set() for path in results_by_path
-        }
-        deferred: dict[str, set[str]] = {
-            path: set() for path in results_by_path
-        }
-        deferred_by: dict[str, set[str]] = {
-            path: set() for path in results_by_path
-        }
+        dependents: dict[str, set[str]] = {path: set() for path in results_by_path}
+        prerequisites: dict[str, set[str]] = {path: set() for path in results_by_path}
+        deferred: dict[str, set[str]] = {path: set() for path in results_by_path}
+        deferred_by: dict[str, set[str]] = {path: set() for path in results_by_path}
+        semantic_only_scores = semantic_only_scores or {}
+        keyword_scores = keyword_scores or {}
 
         for document, _, _ in candidates:
             dependency_path = document.path
@@ -370,7 +451,19 @@ class SearchService:
                     continue
                 if dependent_path == dependency_path:
                     continue
-                if (
+                weaker_semantic_dependency = (
+                    dependency_path in semantic_only_scores
+                    and dependent_path in semantic_only_scores
+                    and semantic_only_scores[dependency_path]
+                    < semantic_only_scores[dependent_path] * 0.9
+                )
+                weaker_keyword_dependency = (
+                    dependency_path in keyword_scores
+                    and dependent_path in keyword_scores
+                    and keyword_scores[dependency_path]
+                    < keyword_scores[dependent_path] * 0.55
+                )
+                if weaker_semantic_dependency or weaker_keyword_dependency or (
                     prioritize_relevance
                     and results_by_path[dependency_path].score
                     < results_by_path[dependent_path].score * 0.55
@@ -682,7 +775,7 @@ class SearchService:
     ) -> str:
         if matches and matches[0].kind == "semantic":
             reason = (
-                "Semantically related prose or symbols: "
+                "Possible semantic match in indexed names: "
                 f"'{SearchService._one_line(matches[0].value)}'"
             )
             return reason + "."
