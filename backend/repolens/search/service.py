@@ -592,8 +592,8 @@ class SearchService:
                         else "are stronger starting points"
                     )
                     explanation.append(
-                        f"Comes after {
-                            SearchService._name_files(stronger_importers)}, "
+                        "Comes after "
+                        f"{SearchService._name_files(stronger_importers)}, "
                         f"which {verb} it and {ending}"
                     )
                 if not before and not after and not in_cycle and not held_back:
@@ -652,18 +652,17 @@ class SearchService:
         parts: list[str] = []
         if cycle_with:
             parts.append(
-                f"Part of an import cycle with {
-                    SearchService._name_files(cycle_with)}, "
+                "Part of an import cycle with "
+                f"{SearchService._name_files(cycle_with)}, "
                 "so it is placed by how strongly it matches"
             )
         if held_back:
             verb = "is" if len(held_back) == 1 else "are"
             parts.append(
-                f"Comes before {
-                    SearchService._name_files(held_back)}, which it imports, "
-                f"because {
-                    'that file' if len(held_back) == 1 else 'they'} {verb} "
-                "held back by an import cycle"
+                "Comes before "
+                f"{SearchService._name_files(held_back)}, which it imports, "
+                f"because {'that file' if len(held_back) == 1 else 'they'} "
+                f"{verb} held back by an import cycle"
             )
         if imports_before:
             parts.append(
