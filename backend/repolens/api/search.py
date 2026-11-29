@@ -13,7 +13,8 @@ from repolens.search import (
     QueryValidationError,
     SearchService,
 )
-from repolens.search.models import MatchKind, SearchRole
+from repolens.search import models as search_models
+from repolens.search.models import MatchKind
 from repolens.search.service import SearchIntent
 
 
@@ -50,7 +51,7 @@ class RankedFileResponse(BaseModel):
     reason: str
     matches: list[MatchEvidenceResponse]
     order_reason: str
-    role: SearchRole | None
+    role: search_models.SearchRole | None
 
 
 class SearchPageResponse(BaseModel):

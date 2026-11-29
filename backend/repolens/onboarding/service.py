@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 from typing import Any
 
-from repolens.file_categories import file_category
+from repolens import file_categories
 from repolens.graph.models import DependencyGraph
 from repolens.graph.ports import GraphStore
 from repolens.search.models import SearchDocument
@@ -46,6 +46,8 @@ _FRAMEWORK_MODULES = frozenset(
         "bottle",
     }
 )
+
+
 class OverviewService:
     """Create a repo-specific onboarding guide without retaining source files."""
 
@@ -64,7 +66,10 @@ def build_overview(
 ) -> dict[str, Any]:
     """Summarize entry points, central files, packages and a dependency-first tour."""
     documents_by_path = {document.path: document for document in documents}
-    categories = {file.path: file_category(file.path) for file in graph.files}
+    categories = {
+        file.path: file_categories.file_category(file.path)
+        for file in graph.files
+    }
     dependents: dict[str, set[str]] = defaultdict(set)
     dependencies: dict[str, set[str]] = defaultdict(set)
     for edge in graph.edges:

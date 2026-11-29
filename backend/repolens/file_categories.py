@@ -1,6 +1,6 @@
 """Path-based categories shared by onboarding and search."""
 
-from pathlib import PurePosixPath
+import pathlib
 
 
 _TEST_DIRS = frozenset({"test", "tests"})
@@ -20,11 +20,22 @@ _CONFIG_SUFFIXES = frozenset(
 
 
 def file_category(path: str) -> str:
-    parts = tuple(part.casefold() for part in PurePosixPath(path).parts)
+    """Categorize a repository-relative path for onboarding and search.
+
+    Args:
+        path: Repository-relative file path.
+
+    Returns:
+        The file category, such as "test", "config", or "source".
+    """
+    parts = tuple(part.casefold() for part in pathlib.PurePosixPath(path).parts)
     name = parts[-1] if parts else ""
-    if _TEST_DIRS.intersection(parts[:-1]) or name.startswith("test_") or name.endswith(
-        "_test.py"
-    ) or name == "conftest.py":
+    if (
+        _TEST_DIRS.intersection(parts[:-1])
+        or name.startswith("test_")
+        or name.endswith("_test.py")
+        or name == "conftest.py"
+    ):
         return "test"
     if _DOC_DIRS.intersection(parts[:-1]) or name in {
         "readme.md", "changelog.md", "contributing.md",
@@ -36,7 +47,11 @@ def file_category(path: str) -> str:
         return "tool"
     if _MIGRATION_DIRS.intersection(parts[:-1]):
         return "migration"
-    suffix = PurePosixPath(path).suffix.casefold()
-    if name in _CONFIG_NAMES or suffix in _CONFIG_SUFFIXES or name.startswith("."):
+    suffix = pathlib.PurePosixPath(path).suffix.casefold()
+    if (
+        name in _CONFIG_NAMES
+        or suffix in _CONFIG_SUFFIXES
+        or name.startswith(".")
+    ):
         return "config"
     return "source"

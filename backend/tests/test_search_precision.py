@@ -37,7 +37,8 @@ from benchmarks.search_precision import (
     ranked_baseline_top_paths,
 )
 from repolens.search import SearchService
-from repolens.search.embedding import FastEmbedEmbedder, HashEmbedder
+from repolens.search import embedding
+from repolens.search.embedding import HashEmbedder
 
 
 TOP_K, QUERY_SETS = load_query_sets()
@@ -183,13 +184,16 @@ def test_keyword_measurement_matches_the_recorded_rankings(
             recorded_result = next(
                 item for item in recorded_repo["queries"] if item["query"] == result.query
             )
-            assert list(result.rankings[REPOLENS]) == recorded_result["top"][REPOLENS]
+            assert (
+                list(result.rankings[REPOLENS])
+                == recorded_result["top"][REPOLENS]
+            )
 
 
 def test_recorded_hybrid_meets_keyword_precision_on_every_query() -> None:
     record = load_record()
 
-    assert record["embedding_model"] == FastEmbedEmbedder().model_id
+    assert record["embedding_model"] == embedding.FastEmbedEmbedder().model_id
     for repo in record["repos"]:
         for result in repo["queries"]:
             assert result["hits"][REPOLENS_HYBRID] >= result["hits"][REPOLENS], (
@@ -198,9 +202,11 @@ def test_recorded_hybrid_meets_keyword_precision_on_every_query() -> None:
             )
 
 
-def test_semantic_search_recovers_a_labeled_file_without_keyword_matches() -> None:
+def test_semantic_search_recovers_labeled_file_without_keywords() -> None:
     record = load_record()
-    repo = next(item for item in record["repos"] if item["id"] == "analysis_mini_repo")
+    repo = next(
+        item for item in record["repos"] if item["id"] == "analysis_mini_repo"
+    )
     result = next(
         item
         for item in repo["queries"]

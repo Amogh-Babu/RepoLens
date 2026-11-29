@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import Literal
 
-from repolens.file_categories import file_category
+from repolens import file_categories
 from repolens.search.embedding import (
     QUERY_MARKER,
     Embedder,
@@ -208,7 +208,9 @@ class SearchService:
                 path: score for path, (score, _) in semantic_scores.items()
                 if path not in keyword_paths and intent is None
             },
-            keyword_scores=keyword_scores if semantic_scores and intent is None else {},
+            keyword_scores=(
+                keyword_scores if semantic_scores and intent is None else {}
+            ),
         )
         ordered, test_recommendations = self._task_roles(ordered, all_documents)
         page_results = tuple(ordered[offset : offset + limit])
@@ -227,12 +229,20 @@ class SearchService:
     def _task_roles(
         ordered: list[RankedFile], documents: list[SearchDocument]
     ) -> tuple[list[RankedFile], tuple[str, ...]]:
-        """Classify matching dependencies and suggest direct test importers."""
+        """Classify matching dependencies and suggest direct test importers.
+
+        Args:
+            ordered: Ranked search results in reading order.
+            documents: Searchable files, including tests.
+
+        Returns:
+            The results with suggested roles and paths of related tests.
+        """
         non_tests = {
             result.path: result
             for result in ordered
             if not SearchService._is_test_path(result.path)
-            and file_category(result.path) != "test"
+            and file_categories.file_category(result.path) != "test"
         }
         if not non_tests:
             return ordered, ()
@@ -247,10 +257,12 @@ class SearchService:
             result for path, result in non_tests.items()
             if path not in used_as_dependency
         ]
-        # A cycle has no leaf; choose its strongest matching file deterministically.
+        # A cycle has no leaf; choose its strongest match deterministically.
         target = min(
             targets or list(non_tests.values()),
-            key=lambda result: (-result.score, result.path.casefold(), result.path),
+            key=lambda result: (
+                -result.score, result.path.casefold(), result.path
+            ),
         )
         prerequisites: set[str] = set()
         pending = list(dependencies[target.path])
@@ -263,21 +275,23 @@ class SearchService:
         tests = sorted(
             (
                 path for path in documents_by_path[target.path].depended_on_by
-                if path in documents_by_path and file_category(path) == "test"
+                if (
+                    path in documents_by_path
+                    and file_categories.file_category(path) == "test"
+                )
             ),
             key=lambda path: (path.casefold(), path),
         )[:_MAX_READING_LIST_RESULTS]
-        classified = [
-            replace(
-                result,
-                role=(
-                    "edit" if result.path == target.path else
-                    "prerequisite" if result.path in prerequisites else
-                    "test" if result.path in tests else None
-                ),
-            )
-            for result in ordered
-        ]
+        classified = []
+        for result in ordered:
+            role: Literal["prerequisite", "edit", "test"] | None = None
+            if result.path == target.path:
+                role = "edit"
+            elif result.path in prerequisites:
+                role = "prerequisite"
+            elif result.path in tests:
+                role = "test"
+            classified.append(replace(result, role=role))
         return classified, tuple(tests)
 
     def _semantic_status(self, analysis_id: str, include_semantic: bool) -> str | None:

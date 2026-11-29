@@ -154,12 +154,17 @@ class SearchServiceTest(unittest.TestCase):
 
         self.assertEqual(["alpha/auth.py", "zeta/auth.py"], [result.path for result in page.results])
 
-    def test_task_roles_and_test_recommendations_do_not_change_search_paging(self) -> None:
+    def test_task_roles_and_test_recommendations_preserve_paging(self) -> None:
         documents = [
-            SearchDocument(path="src/cart_models.py", depended_on_by=("src/cart_checkout.py",)),
+            SearchDocument(
+                path="src/cart_models.py",
+                depended_on_by=("src/cart_checkout.py",),
+            ),
             SearchDocument(
                 path="src/cart_checkout.py",
-                depended_on_by=("tests/test_checkout.py", "examples/cart_demo.py"),
+                depended_on_by=(
+                    "tests/test_checkout.py", "examples/cart_demo.py"
+                ),
             ),
             SearchDocument(path="src/cart_other.py"),
             SearchDocument(path="tests/test_checkout.py"),
@@ -180,22 +185,34 @@ class SearchServiceTest(unittest.TestCase):
         self.assertEqual("edit", roles["src/cart_checkout.py"])
         self.assertIsNone(roles["src/cart_other.py"])
         self.assertEqual(("tests/test_checkout.py",), page.test_recommendations)
-        self.assertEqual(page.test_recommendations, next_page.test_recommendations)
-        self.assertEqual((), service.search("analysis-1", "no_match").test_recommendations)
+        self.assertEqual(
+            page.test_recommendations, next_page.test_recommendations
+        )
+        self.assertEqual(
+            (), service.search("analysis-1", "no_match").test_recommendations
+        )
         focused = service.search("analysis-1", "cart checkout", intent="tests")
-        focused_roles = {result.path: result.role for result in focused.results}
+        focused_roles = {
+            result.path: result.role for result in focused.results
+        }
         self.assertEqual("test", focused_roles["tests/test_checkout.py"])
         self.assertNotEqual("test", focused_roles["examples/cart_demo.py"])
 
     def test_task_roles_handle_cycles_and_test_only_search(self) -> None:
         documents = [
-            SearchDocument(path="src/cart_a.py", depended_on_by=("src/cart_b.py",)),
-            SearchDocument(path="src/cart_b.py", depended_on_by=("src/cart_a.py",)),
+            SearchDocument(
+                path="src/cart_a.py", depended_on_by=("src/cart_b.py",)
+            ),
+            SearchDocument(
+                path="src/cart_b.py", depended_on_by=("src/cart_a.py",)
+            ),
             SearchDocument(path="tests/test_only.py"),
         ]
         service = SearchService(InMemorySearchIndex({"analysis-1": documents}))
         page = service.search("analysis-1", "cart")
-        self.assertEqual({"edit", "prerequisite"}, {result.role for result in page.results})
+        self.assertEqual(
+            {"edit", "prerequisite"}, {result.role for result in page.results}
+        )
         self.assertEqual((), page.test_recommendations)
         test_only = service.search("analysis-1", "test_only", intent="tests")
         self.assertEqual([None], [result.role for result in test_only.results])
@@ -340,12 +357,18 @@ class SearchServiceTest(unittest.TestCase):
         # A weak embedding must not suppress a real keyword match.
         self.assertEqual(
             ["app/matching.py"],
-            [result.path for result in service.search("analysis-1", "matching").results],
+            [
+                result.path
+                for result in service.search("analysis-1", "matching").results
+            ],
         )
 
     def test_streamed_semantic_matches_are_filtered_too(self) -> None:
         class StreamingIndex(InMemorySearchIndex):
+            """Provide streamed semantic matches for the search test."""
+
             def semantic_matches(self, analysis_id, query_vector):
+                """Return strong and weak matches."""
                 return {
                     "app/strong.py": (0.8, "service startup"),
                     "app/weak.py": (0.4, "unrelated"),
@@ -360,13 +383,16 @@ class SearchServiceTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            ["app/strong.py"], [r.path for r in service.search("analysis-1", "boot").results]
+            ["app/strong.py"],
+            [r.path for r in service.search("analysis-1", "boot").results],
         )
 
-    def test_semantic_only_order_prefers_a_much_stronger_match_to_its_dependency(self) -> None:
+    def test_semantic_order_prefers_strong_match_to_dependency(self) -> None:
         documents = [
             SearchDocument(path="app/start.py"),
-            SearchDocument(path="app/utility.py", depended_on_by=("app/start.py",)),
+            SearchDocument(
+                path="app/utility.py", depended_on_by=("app/start.py",)
+            ),
         ]
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
@@ -374,15 +400,21 @@ class SearchServiceTest(unittest.TestCase):
             "app/utility.py": [("general utility", (0.6, 0.8))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "boot")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "boot"
+        )
 
-        self.assertEqual(["app/start.py", "app/utility.py"], [r.path for r in page.results])
+        self.assertEqual(
+            ["app/start.py", "app/utility.py"], [r.path for r in page.results]
+        )
         self.assertIn("stronger starting point", page.results[0].order_reason)
 
-    def test_comparably_relevant_semantic_dependency_is_still_read_first(self) -> None:
+    def test_similarly_relevant_semantic_dependency_is_read_first(self) -> None:
         documents = [
             SearchDocument(path="app/start.py"),
-            SearchDocument(path="app/utility.py", depended_on_by=("app/start.py",)),
+            SearchDocument(
+                path="app/utility.py", depended_on_by=("app/start.py",)
+            ),
         ]
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
@@ -390,15 +422,25 @@ class SearchServiceTest(unittest.TestCase):
             "app/utility.py": [("server utilities", (0.76, 0.649923))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "boot")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "boot"
+        )
 
-        self.assertEqual(["app/utility.py", "app/start.py"], [r.path for r in page.results])
+        self.assertEqual(
+            ["app/utility.py", "app/start.py"], [r.path for r in page.results]
+        )
         self.assertIn("which it imports", page.results[1].order_reason)
 
-    def test_keyword_order_prefers_strong_match_to_weak_matching_dependency(self) -> None:
+    def test_keyword_order_prefers_strong_match_to_dependency(self) -> None:
         documents = [
-            SearchDocument(path="bookshop/search.py", symbols=("search_books", "book_title")),
-            SearchDocument(path="bookshop/shared.py", depended_on_by=("bookshop/search.py",)),
+            SearchDocument(
+                path="bookshop/search.py",
+                symbols=("search_books", "book_title"),
+            ),
+            SearchDocument(
+                path="bookshop/shared.py",
+                depended_on_by=("bookshop/search.py",),
+            ),
         ]
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
@@ -406,9 +448,14 @@ class SearchServiceTest(unittest.TestCase):
             "bookshop/shared.py": [("book utility", (0.8, 0.6))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "book search title")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "book search title"
+        )
 
-        self.assertEqual(["bookshop/search.py", "bookshop/shared.py"], [r.path for r in page.results])
+        self.assertEqual(
+            ["bookshop/search.py", "bookshop/shared.py"],
+            [r.path for r in page.results],
+        )
         self.assertIn("stronger starting point", page.results[0].order_reason)
 
     def test_keyword_hits_are_fused_with_semantic_candidates(self) -> None:

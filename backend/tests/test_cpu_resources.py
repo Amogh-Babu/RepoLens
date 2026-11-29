@@ -43,7 +43,9 @@ def test_effective_cpu_count_uses_tightest_available_limit() -> None:
 
 
 def test_effective_cpu_count_handles_platform_affinity(monkeypatch) -> None:
-    monkeypatch.setattr(os, "sched_getaffinity", lambda pid: {0, 1, 2}, raising=False)
+    monkeypatch.setattr(
+        os, "sched_getaffinity", lambda pid: {0, 1, 2}, raising=False
+    )
     assert effective_cpu_count(read_text=reader({}), host_count=8) == 3
 
     monkeypatch.delattr(os, "sched_getaffinity")
@@ -51,10 +53,10 @@ def test_effective_cpu_count_handles_platform_affinity(monkeypatch) -> None:
 
 
 def test_effective_cpu_count_handles_unavailable_affinity(monkeypatch) -> None:
-    def unavailable(pid):
+    def _unavailable(pid):
         raise OSError("affinity unavailable")
 
-    monkeypatch.setattr(os, "sched_getaffinity", unavailable, raising=False)
+    monkeypatch.setattr(os, "sched_getaffinity", _unavailable, raising=False)
     assert effective_cpu_count(read_text=reader({}), host_count=8) == 8
 
 
