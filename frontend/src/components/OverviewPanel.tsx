@@ -112,7 +112,12 @@ export function OverviewPanel({
         empty="No parsed source files found."
       >
         {overview.coreFiles.slice(0, 5).map(file => (
-          <OverviewFileButton key={file.path} file={file} onSelect={openFile} />
+          <OverviewFileButton
+            key={file.path}
+            file={file}
+            showSummary={false}
+            onSelect={openFile}
+          />
         ))}
       </OverviewCollapse>
 
@@ -218,10 +223,12 @@ function OverviewCollapse({
 function OverviewFileButton({
   file,
   index,
+  showSummary = true,
   onSelect,
 }: {
   file: OverviewFile;
   index?: number;
+  showSummary?: boolean;
   onSelect: (file: OverviewFile) => void;
 }) {
   return (
@@ -234,7 +241,7 @@ function OverviewFileButton({
       {index !== undefined && <span className="overview__step">{index}</span>}
       <span className="overview__file-copy">
         <span className="overview__path">{file.path}</span>
-        {file.summary && (
+        {showSummary && file.summary && (
           <span className="overview__reason">
             {file.summarySource === 'ai' && (
               <span className="overview__ai-label">AI-generated · </span>
