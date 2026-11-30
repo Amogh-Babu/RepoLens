@@ -325,7 +325,10 @@ describe('AnalysisPage search', () => {
     });
 
     await user.click(
-      await within(panel).findByRole('button', {name: 'Generate AI overview'}),
+      await within(panel).findByRole('button', {name: 'Generate overview'}),
+    );
+    await user.click(
+      within(panel).getByRole('button', {name: 'Send & Generate'}),
     );
 
     expect(
@@ -347,7 +350,7 @@ describe('AnalysisPage search', () => {
     );
     const next = await screen.findByRole('complementary', {name: 'user.py'});
     expect(
-      await within(next).findByRole('button', {name: 'Generate AI overview'}),
+      await within(next).findByRole('button', {name: 'Generate overview'}),
     ).toBeInTheDocument();
   });
 

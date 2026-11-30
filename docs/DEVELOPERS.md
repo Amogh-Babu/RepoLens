@@ -50,7 +50,7 @@ The analyzed repository's source is not retained in the graph store. The tempora
 │  ├─ images/             Screenshots used by the README
 │  ├─ DEVELOPERS.md       This guide
 │  ├─ system-requirements.md  Hardware, limits, and memory benchmarks
-│  └─ Living-Document.md  Historical requirements/specification snapshot
+│  └─ Living-Doc.md       Historical requirements/specification snapshot
 ├─ .github/workflows/     Backend, frontend, and release workflows
 ├─ README.md              Project summary and quick links
 ├─ REPOLENS_USER_GUIDE.md End-user setup and walkthrough
@@ -261,7 +261,9 @@ GitHub Actions workflows are in [`.github/workflows/`](../.github/workflows/).
 
 - **[`backend.yml`](../.github/workflows/backend.yml)** checks that `backend/uv.lock` and the exported requirements files are current, runs `pytest -m "not e2e"` on the pinned Python from [`.python-version`](../.python-version) with the locked dependencies, runs a compatibility job on Python 3.11 (the minimum) and Python 3.14, and runs a dedicated end-to-end job (`pytest -m e2e`) on the reference repository.
 - **[`frontend.yml`](../.github/workflows/frontend.yml)** runs ESLint, Prettier format checks, TypeScript typechecking, Vitest, and the production build using the Node version in [`.nvmrc`](../.nvmrc).
-- **[`release.yml`](../.github/workflows/release.yml)** builds and tests the Docker image, starts the container and smoke-tests the UI and API, and publishes `ghcr.io/amogh-babu/repolens:latest` plus a commit-SHA tag on pushes to `main`. It redeploys the hosted deployment only when the maintainer has configured the `DEPLOY_HOOK_URL` secret (for example, a Render deploy hook). Pull requests that touch the image will build and smoke-test it, but do not publish it.
+- **[`release.yml`](../.github/workflows/release.yml)** builds and tests the Docker image, starts the container and smoke-tests the UI and API, and publishes `ghcr.io/amogh-babu/repolens:latest` plus a commit-SHA tag on pushes to `main`.
+  - **Automatic deployment:** Every push or merge to `main` automatically deploys the newly built image to the live Azure Container Apps instance at **[https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/](https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/)** when `AZURE_CREDENTIALS` is configured in repository secrets (and also triggers `DEPLOY_HOOK_URL` if set). Keep this in mind before merging to `main`—merged changes go live automatically once the Release workflow succeeds.
+  - Pull requests that touch the image build and smoke-test it, but do not publish or deploy it.
 
 The backend and frontend workflows run on pull requests and on pushes to `main` that modify their part of the repository; the release workflow runs on every push to `main` and on pull requests that change the image. All of them can also be started from the Actions tab (**Run workflow**).
 
@@ -309,10 +311,11 @@ All major system components (**React Frontend**, **FastAPI HTTP Layer**, **GitHu
 
 ## Documentation and Links
 
+* **Deployed demo**: [https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/](https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/) — automatically updated on every push to `main`.
 * **User guide**: [`REPOLENS_USER_GUIDE.md`](../REPOLENS_USER_GUIDE.md) — step-by-step setup, Docker instructions, and browser walkthrough.
 * **Testing guide**: [`TESTING.md`](../TESTING.md) — running and writing backend and frontend tests.
 * **System requirements**: [`system-requirements.md`](system-requirements.md) — CPU/memory limits, resource tuning, and map render budget.
 * **Coding guidelines**: [`coding-guidelines.md`](../coding-guidelines.md) — Python and TypeScript style conventions.
 * **Component docs**: [`backend/README.md`](../backend/README.md) | [`frontend/README.md`](../frontend/README.md) | [`backend/benchmarks/README.md`](../backend/benchmarks/README.md)
-* **Living document**: [RepoLens Requirements Specification (Google Docs)](https://docs.google.com/document/d/1ZTgu6tfoWwx9FWWS-5DqG5CtgXJ-zucDNXEEca_Qy4s/edit?tab=t.sql8ybk4ej5d#heading=h.18mw63g8e8ay) | [Historical snapshot (`Living-Document.md`)](Living-Document.md)
+* **Living document**: [RepoLens Requirements Specification (Google Docs)](https://docs.google.com/document/d/1ZTgu6tfoWwx9FWWS-5DqG5CtgXJ-zucDNXEEca_Qy4s/edit?tab=t.sql8ybk4ej5d#heading=h.18mw63g8e8ay) | [Historical snapshot (`Living-Doc.md`)](Living-Doc.md)
 * **Issue tracker**: [GitHub Issues](https://github.com/Amogh-Babu/RepoLens/issues)

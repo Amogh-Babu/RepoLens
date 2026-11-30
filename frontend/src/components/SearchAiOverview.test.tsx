@@ -163,7 +163,10 @@ describe('SearchAiOverview', () => {
     expect(
       within(overview).getByText('AI-generated — check the files.'),
     ).toBeVisible();
-    expect(within(overview).getByText('Cached')).toBeVisible();
+    expect(within(overview).queryByText('Cached')).not.toBeInTheDocument();
+    expect(
+      within(overview).getByRole('button', {name: 'Regenerate'}),
+    ).toHaveAttribute('title', 'Regenerate');
     expect(client.getSearchOverview).toHaveBeenCalledWith(
       'analysis-1',
       {q: 'login', intent: 'implementation'},
@@ -172,23 +175,29 @@ describe('SearchAiOverview', () => {
     expect(client.generateSearchOverview).not.toHaveBeenCalled();
   });
 
-  it('generates only after the button is clicked', async () => {
+  it('generates only after the button is clicked and confirmed', async () => {
     const user = userEvent.setup();
     const client = fakeClient();
     renderOverview(client);
 
     const overview = await region();
     const button = await within(overview).findByRole('button', {
-      name: 'Generate AI overview',
+      name: 'Generate overview',
     });
     expect(
-      within(overview).getByText(
+      within(overview).queryByText(
         'Generating sends the matching files to OpenAI.',
       ),
-    ).toBeVisible();
+    ).not.toBeInTheDocument();
     expect(client.generateSearchOverview).not.toHaveBeenCalled();
 
     await user.click(button);
+    expect(within(overview).getByText('Send code to OpenAI?')).toBeVisible();
+    expect(client.generateSearchOverview).not.toHaveBeenCalled();
+
+    await user.click(
+      within(overview).getByRole('button', {name: 'Send & Generate'}),
+    );
 
     expect(await within(overview).findByText(/Login starts in/)).toBeVisible();
     expect(client.generateSearchOverview).toHaveBeenCalledTimes(1);
@@ -198,7 +207,7 @@ describe('SearchAiOverview', () => {
       {regenerate: false},
     );
     expect(
-      within(overview).queryByRole('button', {name: 'Generate AI overview'}),
+      within(overview).queryByRole('button', {name: 'Generate overview'}),
     ).not.toBeInTheDocument();
   });
 
@@ -235,7 +244,7 @@ describe('SearchAiOverview', () => {
     overview = await region();
     expect(
       await within(overview).findByRole('button', {
-        name: 'Generate AI overview',
+        name: 'Generate overview',
       }),
     ).toBeVisible();
     expect(within(overview).queryByText(/Login starts in/)).toBeNull();

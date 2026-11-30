@@ -15,7 +15,7 @@
 
 * **GitHub repo:** Amogh-Babu/RepoLens  
 * **Task tracker:** GitHub Issues   
-* **Deployed demo:** TODO  
+* **Deployed demo:** https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/  
 * **Communication:** Meet Tue/Thu 1.30-2.20pm. WhatsApp. Code management and task assignment via GitHub issues and ᴘʀs (merge to main requires a teammate review). Documentation here\!
 
 **Product Description:**
@@ -58,7 +58,7 @@ RepoLens is a web app which helps you get to grips with a GitHub repo by produci
   * Frontend: lint, format check, typecheck, all Vitest tests and the build  
   * Backend: all pytest tests on the pinned Python 3.12 with locked dependencies, plus a compatibility run on 3.11 (the minimum) and 3.14  
   * Image: build the Docker image, run the backend tests inside it, and smoke-test the running container  
-* *What triggers CI:* Opening/updating a PR or pushing to main when the change is to frontend/ or backend/. Workflows can also be run manually from the Actions tab. The release workflow runs on every push to main and on PRS that change the image; on main it also publishes the image to the GitHub Container Registry.
+* *What triggers CI:* Opening/updating a PR or pushing to main when the change is to frontend/ or backend/. Workflows can also be run manually from the Actions tab. The release workflow runs on every push to main and on PRS that change the image; on main it also publishes the image to the GitHub Container Registry and automatically redeploys the hosted demo at https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/.
 
 **Stretch goals**
 

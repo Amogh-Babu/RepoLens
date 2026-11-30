@@ -103,80 +103,68 @@ export function FileDetailPanel({
         </button>
       </div>
 
-      {(() => {
-        const aiBlock =
-          analysisId === undefined ? null : (
-            <AiSummarySection
-              analysisId={analysisId}
-              path={path}
-              onSelectFile={onSelectFile}
-            />
-          );
-
-        if (readingOrder !== null) {
-          return (
-            <section className="detail__reading" aria-label="Reading order">
-              <div className="detail__reading-nav">
-                <button
-                  type="button"
-                  className="detail__reading-arrow"
-                  aria-label="Previous in reading order"
-                  onClick={readingOrder.onPrev ?? undefined}
-                  disabled={readingOrder.onPrev === null}
-                >
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M10 3L5 8L10 13"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-                <p className="detail__reading-position">
-                  <span className="detail__reading-step">
-                    #{readingOrder.position} of {readingOrder.total}
-                  </span>{' '}
-                  <span className="detail__reading-query">
-                    for “{readingOrder.query}”
-                  </span>
-                </p>
-                <button
-                  type="button"
-                  className="detail__reading-arrow"
-                  aria-label="Next in reading order"
-                  onClick={readingOrder.onNext ?? undefined}
-                  disabled={readingOrder.onNext === null}
-                >
-                  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path
-                      d="M6 3L11 8L6 13"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-              </div>
-              {aiBlock !== null && (
-                <div className="detail__reading-summary">{aiBlock}</div>
-              )}
-            </section>
-          );
-        }
-
-        return aiBlock !== null ? (
-          <div
-            className="detail__ai-summary"
-            role="region"
-            aria-label="AI overview"
-          >
-            {aiBlock}
+      {readingOrder !== null && (
+        <section className="detail__reading" aria-label="Reading order">
+          <div className="detail__reading-nav">
+            <button
+              type="button"
+              className="detail__reading-arrow"
+              aria-label="Previous in reading order"
+              onClick={readingOrder.onPrev ?? undefined}
+              disabled={readingOrder.onPrev === null}
+            >
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M10 3L5 8L10 13"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <p className="detail__reading-position">
+              <span className="detail__reading-step">
+                #{readingOrder.position} of {readingOrder.total}
+              </span>{' '}
+              <span className="detail__reading-query">
+                for “{readingOrder.query}”
+              </span>
+            </p>
+            <button
+              type="button"
+              className="detail__reading-arrow"
+              aria-label="Next in reading order"
+              onClick={readingOrder.onNext ?? undefined}
+              disabled={readingOrder.onNext === null}
+            >
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M6 3L11 8L6 13"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           </div>
-        ) : null;
-      })()}
+        </section>
+      )}
+
+      {analysisId !== undefined && (
+        <div
+          className="detail__ai-summary"
+          role="region"
+          aria-label="AI overview"
+        >
+          <AiSummarySection
+            analysisId={analysisId}
+            path={path}
+            onSelectFile={onSelectFile}
+          />
+        </div>
+      )}
 
       {/* Single accordion combining Path, Commit, and Module info */}
       <CollapseSection title="File info">

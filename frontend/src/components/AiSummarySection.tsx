@@ -4,6 +4,7 @@ import {useApiClient} from '../api/apiClientContext.ts';
 import {describeError} from '../api/describeError.ts';
 import {ApiError} from '../api/errors.ts';
 import type {FileSummary} from '../api/types.ts';
+import {AiGenerateButton} from './AiGenerateButton.tsx';
 import {AiSummaryDetails} from './AiSummaryDetails.tsx';
 import {ErrorBanner} from './ErrorBanner.tsx';
 
@@ -16,12 +17,12 @@ interface AiSummarySectionProps {
 type State =
   | {kind: 'checking'}
   | {kind: 'disabled'}
-  | {kind: 'idle'; notice: string | null}
-  | {kind: 'generating'; notice: string | null; previous: FileSummary | null}
-  | {kind: 'ready'; notice: string | null; data: FileSummary}
+  | {kind: 'idle'; provider: string | null}
+  | {kind: 'generating'; provider: string | null; previous: FileSummary | null}
+  | {kind: 'ready'; provider: string | null; data: FileSummary}
   | {
       kind: 'failed';
-      notice: string | null;
+      provider: string | null;
       error: ApiError;
       previous: FileSummary | null;
     };
@@ -63,8 +64,8 @@ export function AiSummarySection({
         });
         settle(
           data.status === 'completed'
-            ? {kind: 'ready', notice: status.notice, data}
-            : {kind: 'idle', notice: status.notice},
+            ? {kind: 'ready', provider: status.provider, data}
+            : {kind: 'idle', provider: status.provider},
         );
       } catch (error: unknown) {
         const apiError = toApiError(error);
@@ -72,7 +73,7 @@ export function AiSummarySection({
         settle(
           apiError.code === 'AI_DISABLED'
             ? {kind: 'disabled'}
-            : {kind: 'failed', notice: null, error: apiError, previous: null},
+            : {kind: 'failed', provider: null, error: apiError, previous: null},
         );
       }
     })();
@@ -80,20 +81,20 @@ export function AiSummarySection({
   }, [api, analysisId, path, key]);
 
   const generate = (regenerate: boolean) => {
-    const notice = 'notice' in state ? state.notice : null;
+    const provider = 'provider' in state ? state.provider : null;
     const previous =
       state.kind === 'ready'
         ? state.data
         : state.kind === 'failed'
           ? state.previous
           : null;
-    setEntry({key, state: {kind: 'generating', notice, previous}});
+    setEntry({key, state: {kind: 'generating', provider, previous}});
     api
       .generateFileSummary(analysisId, path, {regenerate})
       .then(data => {
         setEntry(current =>
           current.key === key
-            ? {key, state: {kind: 'ready', notice, data}}
+            ? {key, state: {kind: 'ready', provider, data}}
             : current,
         );
       })
@@ -106,7 +107,7 @@ export function AiSummarySection({
                 state:
                   apiError.code === 'AI_DISABLED'
                     ? {kind: 'disabled'}
-                    : {kind: 'failed', notice, error: apiError, previous},
+                    : {kind: 'failed', provider, error: apiError, previous},
               }
             : current,
         );
@@ -124,16 +125,12 @@ export function AiSummarySection({
   return (
     <>
       {state.kind === 'idle' && (
-        <>
-          {state.notice && <p className="detail__muted">{state.notice}</p>}
-          <button
-            type="button"
-            className="button"
-            onClick={() => generate(false)}
-          >
-            Generate AI overview
-          </button>
-        </>
+        <AiGenerateButton
+          key={key}
+          analysisId={analysisId}
+          provider={state.provider}
+          onConfirm={() => generate(false)}
+        />
       )}
       {state.kind === 'generating' && data === null && (
         <div
@@ -153,22 +150,14 @@ export function AiSummarySection({
         />
       )}
       {data?.summary !== null && data?.summary !== undefined && (
-        <>
-          <AiSummaryDetails
-            summary={data.summary}
-            metadata={data.metadata}
-            onSelectFile={onSelectFile}
-          />
-          {state.kind !== 'generating' && (
-            <button
-              type="button"
-              className="button button--quiet"
-              onClick={() => generate(true)}
-            >
-              Regenerate
-            </button>
-          )}
-        </>
+        <AiSummaryDetails
+          summary={data.summary}
+          metadata={data.metadata}
+          provider={'provider' in state ? state.provider : null}
+          onSelectFile={onSelectFile}
+          onRegenerate={() => generate(true)}
+          regenerating={state.kind === 'generating'}
+        />
       )}
     </>
   );
