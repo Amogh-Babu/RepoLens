@@ -13,7 +13,13 @@ const OVERVIEW: RepositoryOverview = {
       summarySource: 'ai',
     },
   ],
-  coreFiles: [],
+  coreFiles: [
+    {
+      path: 'app/core.py',
+      reason: 'Imported by 3 files.',
+      summary: 'Defines shared helpers.',
+    },
+  ],
   architecture: {
     packages: [{id: 'app', name: 'app', fileCount: 1, layer: 0, cyclic: false}],
     edges: [],
@@ -58,6 +64,10 @@ describe('OverviewPanel', () => {
     await screen.findByRole('button', {name: /Start reading tour/});
     expect(screen.getByText(/Creates the application/)).toBeInTheDocument();
     expect(screen.getByText(/AI-generated/)).toBeInTheDocument();
+    expect(screen.getByText('app/core.py')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Defines shared helpers/),
+    ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', {name: /Start reading tour/}));
     fireEvent.click(screen.getByRole('button', {name: /app.*1 files/}));
 
