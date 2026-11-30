@@ -183,9 +183,8 @@ def _download_error_for_status(status: int) -> ArchiveDownloadError:
     if status == 404:
         return ArchiveDownloadError(
             message="The repository or commit was not found on GitHub.",
-            hint="Check that the repository is public and the commit SHA\
-            exists.\
-                ",
+            hint="Check that the repository is public and the commit SHA "
+                 "exists.",
             status_code=404,
         )
     if status in (403, 429):

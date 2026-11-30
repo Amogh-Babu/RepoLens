@@ -60,10 +60,9 @@ from repolens.search.service import SearchIntent
 _LOGGER = logging.getLogger(__name__)
 
 SEARCH_NOTICE = (
-    "Generating an overview sends the file names, symbol names, docstring \
-        lines "
-    "and cached AI file summaries of these search results to the configured AI "
-    "provider ({provider}). No source code is sent.")
+    "Generating an overview sends the file names, symbol names, docstring "
+    "lines and cached AI file summaries of these search results to the "
+    "configured AI provider ({provider}). No source code is sent.")
 
 
 def _today(now: float) -> str:
@@ -322,9 +321,8 @@ class SearchOverviewService:
             except (ProviderTimeoutError, ProviderUnavailableError):
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.warning(
-                    "AI search overview provider call failed: analysis=%s\
-                    attempt=%\
-                        d",
+                    "AI search overview provider call failed: analysis=%s "
+                    "attempt=%d",
                     analysis_id,
                     attempt,
                 )
@@ -334,9 +332,8 @@ class SearchOverviewService:
             except Exception:
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.exception(
-                    "AI search overview provider raised unexpectedly:\
-                    analysis=%\
-                        s",
+                    "AI search overview provider raised unexpectedly: "
+                    "analysis=%s",
                     analysis_id,
                 )
                 raise ProviderUnavailableError(

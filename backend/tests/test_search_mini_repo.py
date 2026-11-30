@@ -9,12 +9,10 @@ from search_fixture import FIXTURE_ROOT, MiniRepoSearchIndex
 class SearchMiniRepoTest(unittest.TestCase):
     """Represent SearchMiniRepoTest."""
 
-    def setup(self) -> None:
+    def setUp(self) -> None:
         """Set up the mini-repository search service."""
         self.index = MiniRepoSearchIndex()
         self.service = SearchService(self.index)
-
-    setUp = setup
 
     def test_fixture_index_covers_every_python_file(self) -> None:
         indexed_paths = {document.path for document in self.index.documents}

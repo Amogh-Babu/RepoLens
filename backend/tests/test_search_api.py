@@ -12,15 +12,13 @@ from search_fixture import MiniRepoSearchIndex
 class SearchApiTest(unittest.TestCase):
     """Represent SearchApiTest."""
 
-    def setup(self) -> None:
+    def setUp(self) -> None:
         """Set up the search test client."""
         index = MiniRepoSearchIndex()
         app = FastAPI()
         install_search_api(app, SearchService(index))
         self.client = TestClient(app)
         self.analysis_id = index.analysis_id
-
-    setUp = setup
 
     def test_search_endpoint_returns_ranked_page_and_evidence(self) -> None:
         response = self.client.get(

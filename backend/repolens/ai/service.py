@@ -64,10 +64,9 @@ _LOGGER = logging.getLogger(__name__)
 MAX_ATTEMPTS = 2
 
 PROVIDER_NOTICE = (
-    "Generating a summary sends this file's source code and its static-\
-        analysis "
-    "metadata to the configured AI provider ({provider}). Search and the "
-    "dependency map stay local."
+    "Generating a summary sends this file's source code and its "
+    "static-analysis metadata to the configured AI provider ({provider}). "
+    "Search and the dependency map stay local."
 )
 
 
@@ -422,9 +421,8 @@ class CodeSummaryService:
             except (ProviderTimeoutError, ProviderUnavailableError):
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.warning(
-                    "AI summary provider call failed: analysis=%s path=%s\
-                    attempt=%\
-                        d",
+                    "AI summary provider call failed: analysis=%s path=%s "
+                    "attempt=%d",
                     analysis_id,
                     context.path,
                     attempt,
@@ -435,9 +433,8 @@ class CodeSummaryService:
             except Exception:
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.exception(
-                    "AI summary provider raised unexpectedly: analysis=%s\
-                    path=%\
-                        s",
+                    "AI summary provider raised unexpectedly: analysis=%s "
+                    "path=%s",
                     analysis_id,
                     context.path,
                 )

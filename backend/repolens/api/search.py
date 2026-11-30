@@ -123,9 +123,8 @@ def create_search_router(search_service: SearchService) -> APIRouter:
                 500,
                 "SEARCH_FAILED",
                 "The search could not be completed.",
-                "Retry the search. If the problem continues, re-analyze the\
-                repository.\
-                    ",
+                "Retry the search. If the problem continues, re-analyze the "
+                "repository.",
             )
 
         return asdict(page)

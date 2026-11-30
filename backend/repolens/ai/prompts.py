@@ -62,11 +62,11 @@ What to report (concise, specific, no generic statements):
 - responsibilities: three to five of its most important concrete behaviors \
 (fewer only if the file is trivial).
 - keySymbols: at most five main functions, classes, and methods, using \
-exactly the name, kind, and line from the metadata; members are named\
+exactly the name, kind, and line from the metadata; members are named \
 Owner.member. \
 Do not include symbols whose definition lines were not provided.
 - dependencies: at most four relevant internal files from the metadata's \
-internalImports (relationship "imports") or importedBy (relationship\
+internalImports (relationship "imports") or importedBy (relationship \
 "importedBy"). \
 Do not infer what an importer does from the relationship alone.
 - sideEffects: up to four concrete effects, each with the exact source \
@@ -83,8 +83,8 @@ using the numbers shown) that directly support your main claims. An evidence \
 entry must describe only what occurs inside its cited range.
 - coverage: "complete" only if the whole file was provided, else "partial".
 
-Use exact source line ranges to support each specific evidence and side-effect\
-claim. Do not cite unrelated code. Respond only with JSON matching the\
+Use exact source line ranges to support each specific evidence and side-effect \
+claim. Do not cite unrelated code. Respond only with JSON matching the \
 required schema. Write plain text in every \
 field: no HTML and no Markdown except `backticks` around code names.\
 """

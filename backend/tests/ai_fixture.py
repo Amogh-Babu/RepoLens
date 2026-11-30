@@ -39,8 +39,8 @@ def sign(user_id, ttl=60):
 
 def check(token):
     user_id, expires, mac = token.rsplit(":", 2)
-    good = hmac.new(SECRET, f"{user_id}:{expires}".encode(),\
-    "sha256").hexdigest()
+    good = hmac.new(SECRET, f"{user_id}:{expires}".encode(), \
+"sha256").hexdigest()
     if not hmac.compare_digest(good, mac) or int(expires) < time.time():
         return None
     return user_id
@@ -165,17 +165,15 @@ def good_auth_answer(**overrides: Any) -> dict[str, Any]:
     """A correct summary of `AUTH_SOURCE`, as a well-behaved model
         would answer."""
     answer: dict[str, Any] = {
-        "summary": "Signs and checks expiring HMAC tokens and keeps an in-\
-        memory registry \
-            of open sessions.",
+        "summary": "Signs and checks expiring HMAC tokens and keeps an "
+                   "in-memory registry of open sessions.",
         "purpose": "Token-based authentication for the app.",
         "responsibilities": [
             "Signs `user_id:expires` payloads with HMAC-SHA256 using `SECRET`.",
-            "Rejects tokens whose signature does not match or that have\
-            expired.\
-                ",
-            "Opens sessions by issuing a token and recording it in `Sessions.\
-                active`.",
+            "Rejects tokens whose signature does not match or that have "
+            "expired.",
+            "Opens sessions by issuing a token and recording it in "
+            "`Sessions.active`.",
         ],
         "keySymbols": [
             {

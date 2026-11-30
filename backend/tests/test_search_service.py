@@ -48,7 +48,7 @@ class FixedEmbedder:
 class SearchServiceTest(unittest.TestCase):
     """Represent SearchServiceTest."""
 
-    def setup(self) -> None:
+    def setUp(self) -> None:
         """Set up the search service test fixtures."""
         self.documents = [
             SearchDocument(
@@ -60,8 +60,6 @@ class SearchServiceTest(unittest.TestCase):
         ]
         self.index = InMemorySearchIndex({"analysis-1": self.documents})
         self.service = SearchService(self.index)
-
-    setUp = setup
 
     def test_fastembed_uses_the_bge_query_instruction_and_bare_passages(
         self,

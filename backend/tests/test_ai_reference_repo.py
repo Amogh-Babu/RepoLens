@@ -15,7 +15,6 @@ answers are scripted, they do not measure a real model's accuracy; that is
 
 from collections.abc import Iterator
 import io
-from pathlib import Path
 import time
 import zipfile
 
@@ -366,6 +365,3 @@ def test_cached_file_summaries_appear_in_repository_overview(
 
     tour_paths = {item["path"] for item in overview["tour"]}
     assert tour_paths & summaries.keys()
-
-
-_imported_names = (Path,)

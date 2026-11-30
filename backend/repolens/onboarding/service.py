@@ -428,9 +428,8 @@ def _reading_tour(
                     "files import it."
                 )
                 if dependents[path]
-                else "A central source file that anchors the repository\
-                structure.\
-                    "
+                else "A central source file that anchors the repository "
+                     "structure."
             ),
             "summary": _summary(path, documents, dependents),
         }

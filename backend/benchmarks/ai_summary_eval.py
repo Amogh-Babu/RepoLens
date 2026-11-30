@@ -378,9 +378,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Summarize with the configured real provider (sends fixture\
-        source to \
-            it).",
+        help="Summarize with the configured real provider (sends fixture "
+             "source to it).",
     )
     args = parser.parse_args(argv)
 

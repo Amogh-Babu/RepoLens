@@ -216,8 +216,8 @@ def report(outcomes: list[QueryOutcome], config: AiConfig, label: str) -> str:
     rows = [
         f"AI search overviews: {label}",
         "",
-        "| repository | query | verified | repaired | start here | relevant? | \
-            read next relevant |",
+        "| repository | query | verified | repaired | start here | relevant? "
+        "| read next relevant |",
         "| --- | --- | :-: | :-: | --- | :-: | :-: |",
     ]
     for item in outcomes:
@@ -263,8 +263,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Use the configured real model (costs money; sends names and \
-            docstrings).",
+        help="Use the configured real model (costs money; sends names and "
+             "docstrings).",
     )
     args = parser.parse_args(argv)
 

@@ -70,9 +70,8 @@ def validate_summary(
     problems.extend(_check_code_names(summary, context))
     if context.coverage == "partial" and summary.coverage == "complete":
         problems.append(
-            "coverage is 'complete' but only part of the file was provided;\
-            use '\
-                partial'."
+            "coverage is 'complete' but only part of the file was provided; "
+            "use 'partial'."
         )
     if problems:
         return ValidationResult(None, tuple(problems[:_MAX_PROBLEMS]))

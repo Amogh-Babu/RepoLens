@@ -6,7 +6,6 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Protocol
 from urllib.parse import urlparse
-import uuid
 
 from fastapi import APIRouter, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -24,13 +23,10 @@ from repolens.ai import (
 )
 from repolens.graph.endpoints import (
     AnalysisIdPath,
-    DependencyGraphResponse,
-    FileDetailResponse,
     cached_json_response,
     create_graph_router,
 )
 from repolens.graph.models import (
-    AnalysisRecord,
     AnalysisStage,
     SemanticStatus,
     AnalysisStatus,
@@ -337,9 +333,8 @@ def validate_github_repo_url(raw_url: str) -> str:
         raise GraphStoreError(
             code="UNSUPPORTED_HOST",
             message="Only GitHub repositories are supported.",
-            hint="Use a public GitHub repository URL:\
-            https://github.com/<owner>/<repo>.\
-                ",
+            hint="Use a public GitHub repository URL: "
+                 "https://github.com/<owner>/<repo>.",
             status_code=400,
         )
 
@@ -380,9 +375,8 @@ class _ContractRoute(APIRoute):
                         422,
                         "INVALID_REQUEST",
                         "The search request contains invalid parameters.",
-                        "Use a non-negative offset and a limit between 1 and\
-                        100.\
-                            ",
+                        "Use a non-negative offset and a limit between 1 and "
+                        "100.",
                     )
                 return _error_response(
                     400,
@@ -496,8 +490,9 @@ def create_analysis_router(
     @router.get(
         "/analyses/{analysis_id}/search",
         response_model=SearchContractResponse,
-        summary="Search an analyzed repository and return a ranked reading \
-            list",
+        summary=(
+            "Search an analyzed repository and return a ranked reading list"
+        ),
     )
     def search_analysis(
         analysis_id: AnalysisIdPath,
@@ -543,9 +538,8 @@ def create_analysis_router(
                 500,
                 "SEARCH_FAILED",
                 "The search could not be completed.",
-                "Retry the search. If the problem continues, re-analyze the\
-                repository.\
-                    ",
+                "Retry the search. If the problem continues, re-analyze the "
+                "repository.",
             )
 
         results: list[dict[str, Any]] = []
@@ -701,8 +695,8 @@ def create_app(
     application = FastAPI(
         title="RepoLens API",
         version="0.1.0",
-        description="Architectural discovery and feature search API for Python \
-            repositories.",
+        description="Architectural discovery and feature search API for "
+                    "Python repositories.",
     )
     if cors_origins:
         application.add_middleware(
@@ -755,11 +749,4 @@ app = create_app(
         max_concurrent_analyses=_LIMITS.max_concurrent_analyses
     ),
     summaries=CodeSummaryService(_STORE, load_ai_config()),
-)
-
-_imported_names = (
-    uuid,
-    DependencyGraphResponse,
-    FileDetailResponse,
-    AnalysisRecord,
 )

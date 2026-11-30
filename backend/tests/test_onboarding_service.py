@@ -80,13 +80,13 @@ def test_detects_code_based_entry_points_beyond_filenames() -> None:
     analyzer = PythonAnalyzer()
     factory_parsed = analyzer.analyze(
         "pkg/bootstrap.py",
-        "from fastapi import FastAPI\n\ndef create_app() -> FastAPI:\n    \
-            return FastAPI()\n",
+        "from fastapi import FastAPI\n\ndef create_app() -> FastAPI:\n    "
+        "return FastAPI()\n",
     )
     script_parsed = analyzer.analyze(
         "pkg/runner.py",
-        "def run_job() -> None:\n    pass\n\nif __name__ == '__main__':\n    \
-            run_job()\n",
+        "def run_job() -> None:\n    pass\n\nif __name__ == '__main__':\n    "
+        "run_job()\n",
     )
     cli_parsed = analyzer.analyze(
         "pkg/commands.py",

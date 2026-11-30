@@ -25,7 +25,6 @@ from repolens.graph.models import (
     FileEmbeddingRecord,
     GraphEdge,
     GraphNode,
-    ImportKind,
     ImportRecord,
     InternalImportDetail,
     ModuleGroup,
@@ -367,9 +366,8 @@ class SqliteGraphStore:
                 )
                 if len(vectors) != len(batch):
                     raise ValueError(
-                        "The embedder returned a different number of vectors\
-                        than chunks.\
-                            "
+                        "The embedder returned a different number of vectors "
+                        "than chunks."
                     )
                 for index, vector in zip(batch, vectors, strict=True):
                     packed[index] = _pack_vector(vector)
@@ -719,9 +717,8 @@ class SqliteGraphStore:
             self._waiters.pop(analysis_id, None)
             with self._conn:
                 self._conn.execute(
-                    "UPDATE analyses SET status = 'cancelled', stage = NULL\
-                    WHERE id = ?;\
-                        ",
+                    "UPDATE analyses SET status = 'cancelled', stage = NULL "
+                    "WHERE id = ?;",
                     (analysis_id,),
                 )
 
@@ -1334,9 +1331,8 @@ class SqliteGraphStore:
         file_id = int(file_row["id"])
         lines: dict[tuple[str, str], int] = {}
         for row in self._conn.execute(
-            "SELECT name, line FROM symbols WHERE file_id = ? ORDER BY line\
-            ASC;\
-                ",
+            "SELECT name, line FROM symbols WHERE file_id = ? ORDER BY line "
+            "ASC;",
             (file_id,),
         ).fetchall():
             key = ("symbol", str(row["name"]))
@@ -1344,9 +1340,8 @@ class SqliteGraphStore:
                 lines[key] = int(row["line"])
 
         for row in self._conn.execute(
-            "SELECT owner, name, line FROM members WHERE file_id = ? ORDER BY\
-            line \
-                ASC;",
+            "SELECT owner, name, line FROM members WHERE file_id = ? ORDER BY "
+            "line ASC;",
             (file_id,),
         ).fetchall():
             key = ("member", f"{row['owner']}.{row['name']}")
@@ -1354,9 +1349,8 @@ class SqliteGraphStore:
                 lines[key] = int(row["line"])
 
         for row in self._conn.execute(
-            "SELECT text, kind, line FROM comments WHERE file_id = ? ORDER BY\
-            line \
-                ASC;",
+            "SELECT text, kind, line FROM comments WHERE file_id = ? ORDER BY "
+            "line ASC;",
             (file_id,),
         ).fetchall():
             key = (str(row["kind"]), str(row["text"]))
@@ -1649,15 +1643,13 @@ class SqliteGraphStore:
         """
         with self._conn:
             self._conn.execute(
-                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO\
-                NOTHING;\
-                    ",
+                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO "
+                "NOTHING;",
                 (day,),
             )
             cursor = self._conn.execute(
-                "UPDATE ai_usage SET calls = calls + 1 WHERE day = ? AND calls\
-                < ?;\
-                    ",
+                "UPDATE ai_usage SET calls = calls + 1 WHERE day = ? AND "
+                "calls < ?;",
                 (day, limit),
             )
         return cursor.rowcount == 1
@@ -1685,9 +1677,8 @@ class SqliteGraphStore:
         assignments = ", ".join(f"{name} = {name} + ?" for name in updates)
         with self._conn:
             self._conn.execute(
-                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO\
-                NOTHING;\
-                    ",
+                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO "
+                "NOTHING;",
                 (day,),
             )
             self._conn.execute(
@@ -1775,6 +1766,3 @@ def _pack_vector(vector: object) -> bytes:
         return bytes(vector)
     unit = as_unit_vector(vector)  # type: ignore[arg-type]
     return unit.astype("<f4", copy=False).tobytes()
-
-
-_imported_names = (ImportKind,)

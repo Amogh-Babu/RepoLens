@@ -277,8 +277,8 @@ def create_ai_router(
     @router.get(
         "/ai/status",
         response_model=AiStatusResponse,
-        summary="Report whether AI file summaries are enabled, and today's \
-            usage",
+        summary="Report whether AI file summaries are enabled, and today's "
+                "usage",
     )
     def ai_status() -> Any:
         """Perform ai status operations."""
@@ -304,9 +304,8 @@ def create_ai_router(
     @router.post(
         "/analyses/{analysis_id}/ai-summaries/{file_path:path}",
         response_model=FileSummaryResponse,
-        summary="Return the cached AI summary of a file, or generate and\
-        verify \
-            one",
+        summary="Return the cached AI summary of a file, or generate and "
+                "verify one",
     )
     def create_summary(
         request: Request,
@@ -331,8 +330,8 @@ def create_ai_router(
     @router.get(
         "/analyses/{analysis_id}/ai-search-overview",
         response_model=SearchOverviewResponse,
-        summary="Get the cached AI overview of a search's top results, without \
-            generating one",
+        summary="Get the cached AI overview of a search's top results, "
+                "without generating one",
     )
     def read_search_overview(
         analysis_id: AnalysisIdPath,
@@ -347,9 +346,8 @@ def create_ai_router(
     @router.post(
         "/analyses/{analysis_id}/ai-search-overview",
         response_model=SearchOverviewResponse,
-        summary="Return the cached AI overview of a search, or generate and\
-        verify \
-            one",
+        summary="Return the cached AI overview of a search, or generate and "
+                "verify one",
     )
     def create_search_overview(
         request: Request,

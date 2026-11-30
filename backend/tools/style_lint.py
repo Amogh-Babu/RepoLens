@@ -12,6 +12,15 @@ CAP_WORDS = re.compile(r"^_?[A-Z][a-zA-Z0-9]*$")
 UPPER_CASE = re.compile(r"^_?[A-Z][A-Z0-9_]*$")
 # ast.NodeVisitor requires methods named visit_<NodeType>.
 VISITOR_HOOK = re.compile(r"^visit_[A-Za-z]+$")
+# unittest.TestCase requires these camelCase hook names.
+UNITTEST_HOOKS = frozenset({
+    "setUp",
+    "tearDown",
+    "setUpClass",
+    "tearDownClass",
+    "asyncSetUp",
+    "asyncTearDown",
+})
 MUTABLE_DEFAULTS = (ast.List, ast.Dict, ast.Set)
 
 
@@ -30,6 +39,7 @@ def _is_valid_function_name(name):
         SNAKE_CASE.match(name)
         or name.startswith("__")
         or VISITOR_HOOK.match(name)
+        or name in UNITTEST_HOOKS
     )
 
 
@@ -122,6 +132,21 @@ class StyleChecker(ast.NodeVisitor):
         self.used_names.add(node.id)
         self.generic_visit(node)
 
+    def record_dunder_all(self, tree):
+        """Counts names listed in a module-level __all__ as used."""
+        for node in tree.body:
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                continue
+            targets = (node.targets if isinstance(node, ast.Assign)
+                       else [node.target])
+            if not any(getattr(t, "id", None) == "__all__" for t in targets):
+                continue
+            if isinstance(node.value, (ast.List, ast.Tuple)):
+                for elt in node.value.elts:
+                    if isinstance(elt, ast.Constant) and isinstance(
+                            elt.value, str):
+                        self.used_names.add(elt.value)
+
     def check_unused_imports(self):
         """Flags imported names that are never referenced."""
         for name, node in self.imported_names.items():
@@ -143,6 +168,7 @@ class StyleChecker(ast.NodeVisitor):
     def run(self, tree):
         """Runs all checks on a parsed module and returns the violations."""
         self.visit(tree)
+        self.record_dunder_all(tree)
         self.check_unused_imports()
         self.check_line_lengths()
         return self.violations

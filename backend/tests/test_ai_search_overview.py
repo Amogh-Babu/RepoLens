@@ -85,10 +85,8 @@ def good_overview(**overrides: Any) -> dict[str, Any]:
     """A verifiable overview of the 'sessions' search (app/auth.py, main.py)."""
     answer: dict[str, Any] = {
         "summary": (
-            "Sessions are opened in `app/auth.py`, which signs tokens with\
-            `sign`; \
-                "
-            "`main.py` creates the shared `Sessions` registry."
+            "Sessions are opened in `app/auth.py`, which signs tokens with "
+            "`sign`; `main.py` creates the shared `Sessions` registry."
         ),
         "startHere": {
             "path": "app/auth.py",

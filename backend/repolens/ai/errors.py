@@ -72,9 +72,8 @@ class SourceFetchError(SummaryError):
         super().__init__(
             code=code,
             message=message,
-            hint="Try again in a moment. The rest of the analysis is\
-            unaffected.\
-                ",
+            hint="Try again in a moment. The rest of the analysis is "
+                 "unaffected.",
             status_code=status_code,
         )
 
@@ -113,9 +112,8 @@ class DailyLimitError(SummaryError):
         super().__init__(
             code="AI_DAILY_LIMIT",
             message="Today's AI summary budget has been used up.",
-            hint="Cached summaries are still available. New ones resume\
-            tomorrow (UTC).\
-                ",
+            hint="Cached summaries are still available. New ones resume "
+                 "tomorrow (UTC).",
             status_code=429,
         )
 
@@ -199,9 +197,8 @@ class SummaryValidationError(SummaryError):
             "The AI summary could not be verified against the source, so "
             "it is not shown."
         ),
-        hint: str = "The static description of this file is still available.\
-        Try again \
-            later.",
+        hint: str = "The static description of this file is still available. "
+                    "Try again later.",
     ) -> None:
         super().__init__(
             code="AI_SUMMARY_UNVERIFIED",
