@@ -1,13 +1,13 @@
-# Coding Guideline
+# Coding Guidelines
 
 ## Python (Backend)
 
-The link below is the Google Python Style Guide. This guideline was selected for two reasons: First, it’s an industry standard coding guideline, though there are a few of those. Second, we chose Google’s guideline due to their reputation and the breadth of their influence on coding practices in general. We plan on enforcing the style guideline with an automated linter, built on Python’s ast library, that is applied to the code periodically. The linter parses each source file into an abstract syntax tree and walks the tree to check for violations such as naming conventions, docstring presence, import ordering, and function complexity.
+RepoLens follows the [Google Python Style Guide](https://google.github.io/styleguide/pyguide.html). We chose it because it is a widely adopted standard with clear conventions for naming, docstrings, import ordering, and readability, and it pairs naturally with the TypeScript guide used on the frontend.
 
-https://google.github.io/styleguide/pyguide.html
+There is no automated Python style linter in CI yet; pull requests are checked with `pytest` and lockfile checks via [`.github/workflows/backend.yml`](.github/workflows/backend.yml) (see [TESTING.md](TESTING.md#backend-python)).
 
 ## TypeScript (Frontend)
 
-The link below is the Google TypeScript Style Guide, which applies to the React frontend. This guideline was selected for two reasons: First, it is an industry standard guideline for TypeScript, and it comes from the same company as the Google Python Style Guide we use for the backend, so both halves of the codebase follow one consistent set of conventions. Second, it gives clear rules on the choices that cause the most disagreement in code review, such as named exports instead of default exports, const and let instead of var, and avoiding the any type. We plan on enforcing the style guideline with ESLint and Prettier, both run in GitHub Actions on every pull request so that code that fails either check cannot be merged. ESLint parses each source file into an abstract syntax tree and walks the tree to check for violations such as naming conventions, unused variables, import ordering, and use of the any type, and Prettier is configured to match the guide's formatting.
+The React frontend follows the [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html). It provides clear rules on choices like named exports instead of default exports, `const` and `let` instead of `var`, and avoiding `any`, keeping both halves of the codebase consistent.
 
-https://google.github.io/styleguide/tsguide.html
+These rules are enforced automatically with ESLint ([`frontend/eslint.config.js`](frontend/eslint.config.js)) and Prettier ([`frontend/.prettierrc.json`](frontend/.prettierrc.json)) in GitHub Actions on every pull request ([`.github/workflows/frontend.yml`](.github/workflows/frontend.yml)). See [`frontend/README.md`](frontend/README.md#code-style) and [TESTING.md](TESTING.md#frontend-typescript) for the local lint and format commands.

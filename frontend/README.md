@@ -55,7 +55,7 @@ frontend/
 └── vite.config.ts    Vite and Vitest config, dev server proxy
 ```
 
-Tests live next to the code they test, named `*.test.ts` or `*.test.tsx`.
+Tests live next to the code they test, named `*.test.ts` or `*.test.tsx`. See [`TESTING.md`](../TESTING.md#frontend-typescript) for test-writing conventions and shared test helpers.
 
 ## Backend API
 
@@ -68,10 +68,10 @@ All backend calls go through the `ApiClient` interface in
 generating an AI summary, and 10 s for everything else) and cancels
 (`ABORTED`).
 
-AI file summaries (optional; see the backend README) are shown by
-`AiSummarySection` in the file panel. It loads on its own, so the rest of the
-panel stays usable, and asks `GET /ai/status` first: when AI is off it only
-says so. `MockApiClient` serves made-up summaries unless constructed with
+AI file summaries and search overviews (optional; see [`backend/README.md`](../backend/README.md#ai-file-summaries-repolensai)) are shown by
+`AiSummarySection` in the file panel and `SearchAiOverview` above the reading list. They load on their own, so the rest of the
+UI stays usable, and ask `GET /ai/status` first: when AI is off they only
+say so. `MockApiClient` serves made-up summaries and overviews unless constructed with
 `aiEnabled: false`.
 
 There are two implementations, chosen by `VITE_API_MODE`:
@@ -87,18 +87,17 @@ for Vitest, and `src/test/renderApp.tsx` renders the app with a
 
 ### Running against the backend
 
-Start the backend from the repository root (see
-[`backend/README.md`](../backend/README.md) for setup):
+Running with Docker (`docker compose up --build`) is preferred for general use; see [`docs/DEVELOPERS.md`](../docs/DEVELOPERS.md#run-with-docker-preferred). To run the dev servers separately, start the backend from `backend/` (see [`backend/README.md`](../backend/README.md) for setup):
 
 ```bash
-python -m uvicorn repolens.api.app:app --app-dir backend --reload
+cd backend && uv run uvicorn repolens.api.app:app --reload --port 8000
 ```
 
 Then start the frontend with `npm run dev` and paste a public GitHub URL,
 such as `https://github.com/pallets/itsdangerous`. The dev server forwards
 `/api/...` to `API_PROXY_TARGET` (default `http://localhost:8000`) with the
 `/api` prefix removed, so the browser never makes a cross-origin request. To
-change either setting, copy `.env.example` to `.env.local`.
+change either setting, copy [`.env.example`](.env.example) to `.env.local`.
 
 To work on the UI without a backend, put `VITE_API_MODE=mock` in
 `frontend/.env.local`.
@@ -108,7 +107,7 @@ To work on the UI without a backend, put `VITE_API_MODE=mock` in
 The mock client serves a small hand-written Flask app with a login feature
 ([`src/api/mock/fixtureRepo.ts`](src/api/mock/fixtureRepo.ts)) under any
 `https://github.com/<owner>/<repo>` URL. Each pipeline stage takes about
-0.6 s. These repository names trigger the error paths from the use cases:
+0.6 s. These repository names trigger the error paths from the [use cases](../docs/DEVELOPERS.md#operational-use-cases):
 
 | Repository name | Result                                              |
 | --------------- | --------------------------------------------------- |
@@ -135,14 +134,14 @@ A ref named `missing-ref` fails with `REF_NOT_FOUND`.
 
 The frontend follows the
 [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html)
-(see [`coding-guidelines.md`](../coding-guidelines.md)). ESLint enforces the
+(see [`coding-guidelines.md`](../coding-guidelines.md)). ESLint ([`eslint.config.js`](eslint.config.js)) enforces the
 rules it can check: named exports only, `const`/`let` instead of `var`, no
-`any`, no non-null assertions, naming conventions and import order. Prettier
+`any`, no non-null assertions, naming conventions and import order. Prettier ([`.prettierrc.json`](.prettierrc.json))
 handles formatting. Run `npm run lint:fix` and `npm run format` before pushing.
 
 ## Continuous integration
 
-`.github/workflows/frontend.yml` runs on every pull request that touches
+[`.github/workflows/frontend.yml`](../.github/workflows/frontend.yml) runs on every pull request that touches
 `frontend/`, and on pushes to `main`. It runs lint, the format check, the
 typecheck, the tests and the build. To block merging on failures, mark the
 "Lint, typecheck, test, build" check as required in the `main` branch
