@@ -26,7 +26,7 @@ Then open **http://localhost:8000**. Press `Ctrl+C` to stop.
 - **Higher GitHub rate limit:** `GITHUB_TOKEN=your_token_here docker compose up`
 - **Health check:** `http://localhost:8000/api/health`
 
-For step-by-step setup and usage instructions, see the **[User Guide](REPOLENS_USER_GUIDE.md)**.
+For step-by-step setup and usage instructions, see the **[User Guide](REPOLENS_USER_GUIDE.md)**. To host the public demo on a free Hugging Face Space, see **[docs/hosting.md](docs/hosting.md)**.
 
 ### System requirements
 

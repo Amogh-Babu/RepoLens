@@ -124,3 +124,34 @@ jobs:
           fi
           curl -fsS -X POST "$DEPLOY_HOOK_URL" > /dev/null
           echo "Deploy triggered."
+
+      - name: Redeploy the Hugging Face Space
+        # Copies deploy/huggingface/ into the Space repository with the image
+        # pinned to this commit's tag; the new commit makes the Space rebuild.
+        # Needs an HF_TOKEN secret (a write token) and an HF_SPACE variable
+        # such as "your-name/repolens"; without them the step is skipped.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+          IMAGE: ${{ steps.names.outputs.image }}:${{ steps.names.outputs.short_sha }}
+        run: |
+          if [ -z "$HF_TOKEN" ] || [ -z "$HF_SPACE" ]; then
+            echo "No HF_TOKEN secret or HF_SPACE variable; skipping the Space deploy."
+            exit 0
+          fi
+          space_dir="$(mktemp -d)"
+          git clone --depth 1 "https://hf-user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" "$space_dir"
+          cp deploy/huggingface/README.md "$space_dir/README.md"
+          sed "s|^FROM .*|FROM ${IMAGE}|" deploy/huggingface/Dockerfile > "$space_dir/Dockerfile"
+          cd "$space_dir"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md Dockerfile
+          if git diff --cached --quiet; then
+            echo "The Space already runs ${IMAGE}."
+            exit 0
+          fi
+          git commit -q -m "Deploy RepoLens ${GITHUB_SHA::12}"
+          git push -q origin HEAD
+          echo "Space redeploy triggered with ${IMAGE}."
