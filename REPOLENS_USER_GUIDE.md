@@ -7,7 +7,17 @@ RepoLens only works with **public Python repositories**. It reads the code but n
  
 ---
  
-## What You'll Need
+## Try RepoLens Online
+
+You can use RepoLens right away in your browser without installing anything:
+
+**[https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/](https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/)**
+
+If you use the hosted version, skip straight to **Part 2: Analyzing a Repository** below. *(If the page hasn't been visited recently, it may take a few seconds to wake up.)*
+
+---
+ 
+## What You'll Need (Running Locally)
  
 RepoLens runs on your own computer using Docker. You don't need to install Python or Node.js. Install the right tool for your system:
  

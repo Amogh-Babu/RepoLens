@@ -302,7 +302,7 @@ describe('ReadingList', () => {
     ).toBeTruthy();
     expect(
       await within(overview).findByRole('button', {
-        name: 'Generate AI overview',
+        name: 'Generate overview',
       }),
     ).toBeVisible();
     expect(client.getSearchOverview).toHaveBeenCalledWith(

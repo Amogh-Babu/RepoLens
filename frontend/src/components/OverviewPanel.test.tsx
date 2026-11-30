@@ -62,8 +62,11 @@ describe('OverviewPanel', () => {
     );
 
     await screen.findByRole('button', {name: /Start reading tour/});
-    expect(screen.getByText(/Creates the application/)).toBeInTheDocument();
-    expect(screen.getByText(/AI-generated/)).toBeInTheDocument();
+    expect(screen.getByText('app/main.py')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Creates the application/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI-generated/)).not.toBeInTheDocument();
     expect(screen.getByText('app/core.py')).toBeInTheDocument();
     expect(
       screen.queryByText(/Defines shared helpers/),
