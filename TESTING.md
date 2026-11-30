@@ -2,13 +2,13 @@
 # Testing RepoLens
  
 This guide explains how to run and write tests for RepoLens. It assumes no
-prior knowledge of the project, so it starts with setup and works outward.
+prior knowledge of the project, so it starts with setup and works outward. For an overview of the architecture and CI workflows, see [docs/DEVELOPERS.md](docs/DEVELOPERS.md).
  
 RepoLens has two test suites:
  
 - **Backend** (Python, pytest): unit tests, fixture-based tests on sample
-  repositories, and one end-to-end test that runs the whole pipeline.
-- **Frontend** (TypeScript, Vitest): unit and component tests.
+  repositories, and one end-to-end test that runs the whole pipeline (see [`backend/README.md`](backend/README.md#tests)).
+- **Frontend** (TypeScript, Vitest): unit and component tests (see [`frontend/README.md`](frontend/README.md#commands)).
 ---
  
 ## Backend (Python)
@@ -21,8 +21,8 @@ Install [uv](https://docs.astral.sh/uv/), then from `backend/`:
 uv sync --locked
 ```
  
-uv installs the Python version named in `.python-version` at the repo root and
-the exact dependencies in `backend/uv.lock`.
+uv installs the Python version named in [`.python-version`](.python-version) at the repo root and
+the exact dependencies in [`backend/uv.lock`](backend/uv.lock).
  
 ### Running tests
  
@@ -42,9 +42,9 @@ uv run --locked python -m pytest -k parse_repo_url
  
 - Put tests in `backend/tests/` and name files `test_<feature>.py`.
 - Name test functions `test_*` and use plain `assert` statements.
-- `backend/pyproject.toml` configures pytest. It adds `backend/` to the import
+- [`backend/pyproject.toml`](backend/pyproject.toml) configures pytest. It adds `backend/` to the import
   path, so tests can `import repolens` directly.
-- `backend/tests/conftest.py` holds shared fixtures. For example,
+- [`backend/tests/conftest.py`](backend/tests/conftest.py) holds shared fixtures. For example,
   `make_search_service` builds a search service from in-memory documents, so
   search tests don't need a database.
 - `backend/tests/fixtures/` holds sample repositories and their expected
@@ -92,44 +92,33 @@ talks to an outside service should follow the same pattern.
  
 ### End-to-end tests
  
-`backend/tests/test_e2e_reference_repo.py` runs the full pipeline on a
+[`backend/tests/test_e2e_reference_repo.py`](backend/tests/test_e2e_reference_repo.py) runs the full pipeline on a
 hand-written sample project in `backend/tests/fixtures/e2e_reference/`. It is
-marked `e2e` and runs as its own job in CI.
+marked `e2e` and runs as its own job in CI ([`.github/workflows/backend.yml`](.github/workflows/backend.yml)).
  
-Its expected results live in `expected.json`, written by hand from the sample's
+Its expected results live in [`expected.json`](backend/tests/fixtures/e2e_reference/expected.json), written by hand from the sample's
 source. **Don't regenerate `expected.json` from RepoLens's output.** The test
 would then check the code against itself and could never fail for a wrong
 result. When the output should change, edit `expected.json` by hand and explain
-the change in your pull request. The sample's `README.md` lists every case it
+the change in your pull request. The sample's [`README.md`](backend/tests/fixtures/e2e_reference/README.md) lists every case it
 covers.
  
 ### Fixture repositories and benchmarks
  
 Each small sample repository under `backend/tests/fixtures/` has a README that
 lists the cases it covers. Two benchmarks measure search and import
-classification against hand-labeled answers:
+classification against hand-labeled answers (run from `backend/`; see [`backend/benchmarks/README.md`](backend/benchmarks/README.md)):
  
 ```bash
-python -m benchmarks.search_precision            # print the comparison table
-python -m benchmarks.import_classification       # print the classification table
-python -m benchmarks.import_classification --write   # update the recorded results
+uv run python -m benchmarks.search_precision            # print the comparison table
+uv run python -m benchmarks.import_classification       # print the classification table
+uv run python -m benchmarks.import_classification --write   # update the recorded results
 ```
  
 Only use `--write` when you intend to change the recorded numbers, and include
 the new numbers in your pull request.
- 
-### Known failures
- 
-One import classification case is a known classifier bug, and the test suite
-pins the current wrong answer so CI stays green. The case is
-`import app.config.defaults` in the `module_directory_collision` sample. The
-classifier reports an internal import, but Python raises `ModuleNotFoundError`.
- 
-If you fix this bug, the pinned test will fail. That's expected. In the same
-pull request, update `KNOWN_MISS` and the assertion in
-`tests/test_import_classification.py`, then regenerate
-`benchmarks/measured_classification.json` with `--write`. Don't change the
-sample's label to make the test pass.
+
+[`backend/tests/test_import_classification.py`](backend/tests/test_import_classification.py) checks all 85 labeled references across seven repository layouts against [`backend/benchmarks/measured_classification.json`](backend/benchmarks/measured_classification.json) (85 of 85 correct, 0 misses). See [`backend/tests/fixtures/import_classification/README.md`](backend/tests/fixtures/import_classification/README.md) for what each layout covers.
  
 ### Adding a dependency
  
@@ -169,11 +158,15 @@ npm install
   automatically from the shared setup file.
 ### Running tests
  
+From `frontend/` (see [`frontend/README.md`](frontend/README.md#commands) and [`coding-guidelines.md`](coding-guidelines.md)):
+
 ```bash
 npm test               # run the suite once and exit
 npm run test:watch     # rerun affected tests whenever you save
 npm run typecheck      # TypeScript checks
 npm run lint           # ESLint
+npm run format:check   # Prettier formatting check
+npm run build          # production build check
 ```
  
 ### Where tests live
@@ -249,7 +242,8 @@ modules, because it keeps tests close to how the app actually runs.
 ## Before you open a pull request
  
 - **Backend:** run `uv run --locked python -m pytest -m "not e2e"`. Also run the
-  end-to-end test if you changed ingestion, analysis, storage, or search.
-- **Frontend:** run `npm test`, `npm run typecheck`, and `npm run lint`.
+  end-to-end test (`uv run --locked python -m pytest -m e2e -v`) if you changed ingestion, analysis, storage, or search.
+- **Frontend:** run `npm test`, `npm run lint`, `npm run format:check`, `npm run typecheck`, and `npm run build`.
+- **Docker image (optional):** run `docker build --target test .` to test inside the container environment.
 - **Dependencies:** if you changed them, follow [Adding a dependency](#adding-a-dependency).
  

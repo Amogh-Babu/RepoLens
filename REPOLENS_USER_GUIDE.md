@@ -14,6 +14,8 @@ RepoLens runs on your own computer using Docker. You don't need to install Pytho
 - **Windows or macOS:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 - **Linux:** Docker Engine with the Docker Compose plugin
 Open Docker and make sure it's running before you continue.
+
+Your computer needs at least **2 CPU cores and 2 GB of RAM** (4 cores and 4 GB recommended). See [System Requirements](docs/system-requirements.md) for details and memory benchmarks.
  
 ---
  
@@ -43,6 +45,18 @@ GITHUB_TOKEN=your_token_here docker compose up
 ```
  
 You can skip this step for normal use.
+
+### Optional: Enabling AI Summaries
+
+RepoLens can generate AI summaries for individual files and search overviews using an OpenAI API key. This feature is off by default. To turn it on, set `REPOLENS_AI_ENABLED=true` and `OPENAI_API_KEY` when starting RepoLens:
+
+```bash
+REPOLENS_AI_ENABLED=true OPENAI_API_KEY=your_openai_api_key docker compose up
+```
+
+Alternatively, you can add those two variables to a `.env` file in the RepoLens folder and run `docker compose up` as usual.
+
+When AI is enabled and you click **Generate AI summary** on a file, RepoLens sends that file's source code to OpenAI. When you click **Generate AI overview** on a search, it sends the names, symbols, and cached summaries of the top matching files (no source code). See [the backend AI documentation](backend/README.md#ai-file-summaries-repolensai) for limits and cost controls.
  
 ---
  
@@ -86,6 +100,7 @@ After you search, RepoLens shows:
  
 - A **ranked reading list** with a short explanation for each result.
 - **Highlighted results on the dependency map**, so you can see where the matching files sit in the project.
+- An optional **Generate AI overview** button above the reading list (only when AI summaries are enabled) for a short summary of where to start and what to read next.
 ---
  
 ## Part 5: Using the Recommended Reading Order
@@ -113,18 +128,19 @@ Click any file to open its **detail panel**. The panel shows:
 - Other project files it imports
 - Other project files that import it
 - Outside libraries it uses
+- An optional **Generate AI summary** button (when AI summaries are enabled)
 To read the actual code, click **Open source on GitHub**. This opens the file on GitHub at the exact version RepoLens analyzed. If you click a function or class name, it takes you to that line.
  
 ---
  
 ## Known Limitations
  
-RepoLens is an early prototype, so keep these in mind:
+Keep these limits in mind when using RepoLens:
  
-- **Repository size:** RepoLens handles up to about 1,000 files. Larger projects may be slow or incomplete.
-- **Analysis time:** the search indexing step is the slowest. Large projects can take several minutes.
-- **Imports:** projects that change how Python imports work (for example, through unusual path changes or dynamic imports) may have some internal imports marked as external.
-- **Search without the model:** if the search model can't load, RepoLens still completes the analysis, but search uses keywords only.
+- **Repository size:** RepoLens supports up to **5,000 Python files** and **128 MiB** of source code (with a 2 MiB limit per file). On large projects, the dependency map draws up to 400 boxes and 1,000 import lines at once, or switches to a file list. See [System Requirements](docs/system-requirements.md) for details.
+- **Analysis time:** the search indexing step is the slowest. Large projects can take a minute or two.
+- **Imports:** projects that change how Python imports work (for example, through unusual path changes or dynamic imports) may have some internal imports marked as external or unresolved.
+- **Search without the model:** if the search model can't load or a project exceeds the embedding limit, RepoLens still completes the analysis, but search uses keywords only.
 - **Results can be wrong:** RepoLens is a helper for reading code. It doesn't prove a project is secure or correct. Always check the source code yourself.
 ---
  
@@ -147,4 +163,5 @@ RepoLens is an early prototype, so keep these in mind:
 | Search | Type a task or question in the search bar |
 | See suggested reading | Use the reading list and its filter |
 | See file details | Click a file, then **Open source on GitHub** to read the code |
+| Generate AI summary / overview (optional) | Start with `REPOLENS_AI_ENABLED=true OPENAI_API_KEY=...`, then click **Generate AI summary** or **Generate AI overview** |
  

@@ -306,7 +306,7 @@ The mini repository used by the analyzer tests is
 
 ## Graph Schema and Storage (`repolens.graph`)
 
-`repolens.graph` persists and queries repository dependency graphs in SQLite (`repolens.graph.schema` and `repolens.graph.store.SqliteGraphStore`), keyed by `analysis_id`.
+`repolens.graph` persists and queries repository dependency graphs in SQLite ([`repolens/graph/schema.py`](repolens/graph/schema.py) and `repolens.graph.store.SqliteGraphStore`), keyed by `analysis_id`.
 
 ### SQLite Tables
 - **`analyses`**:
@@ -316,8 +316,9 @@ The mini repository used by the analyzer tests is
   - `created_at` (`REAL NOT NULL`), `expires_at` (`REAL NOT NULL`): POSIX timestamps (24-hour TTL by default).
   - `analyzed_count`, `excluded_count`, `unparsed_count` (`INTEGER NOT NULL DEFAULT 0`): summary file counts.
   - `error_code`, `error_message`, `error_hint` (`TEXT`): structured failure metadata when `status = 'failed'`.
+  - `semantic_status` (`TEXT`), `semantic_chunks` (`INTEGER NOT NULL DEFAULT 0`): whether local vector indexing succeeded (`complete`, `empty`, `disabled`, `over_budget`, `failed`) and how many chunks were indexed.
 - **`files`**:
-  - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`), `analysis_id` (`TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE`), `path` (`TEXT NOT NULL`), `module` (`TEXT NOT NULL`), `parsed` (`INTEGER NOT NULL DEFAULT 1`), `line_count` (`INTEGER NOT NULL DEFAULT 0`), `UNIQUE (analysis_id, path)`.
+  - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`), `analysis_id` (`TEXT NOT NULL REFERENCES analyses(id) ON DELETE CASCADE`), `path` (`TEXT NOT NULL`), `module` (`TEXT NOT NULL`), `parsed` (`INTEGER NOT NULL DEFAULT 1`), `line_count` (`INTEGER NOT NULL DEFAULT 0`), `entry_markers` (`TEXT NOT NULL DEFAULT ''`), `UNIQUE (analysis_id, path)`.
 - **`symbols`**:
   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`), `file_id` (`INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE`), `name` (`TEXT NOT NULL`), `kind` (`TEXT NOT NULL`: `function`, `class`, `variable`), `line` (`INTEGER NOT NULL`).
 - **`imports`**:
@@ -326,26 +327,27 @@ The mini repository used by the analyzer tests is
   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`), `file_id` (`INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE`), `line` (`INTEGER NOT NULL`), `text` (`TEXT NOT NULL`), `kind` (`TEXT NOT NULL DEFAULT 'comment'`: `comment`, `docstring`).
 - **`members`**:
   - `id` (`INTEGER PRIMARY KEY AUTOINCREMENT`), `file_id` (`INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE`), `owner` (`TEXT NOT NULL`: the class name), `name` (`TEXT NOT NULL`), `kind` (`TEXT NOT NULL`: `method`, `attribute`), `line` (`INTEGER NOT NULL`).
+- **`embeddings`**:
+  - `file_id` (`INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE`), `chunk_index` (`INTEGER NOT NULL`), `chunk_text` (`TEXT NOT NULL`), `model` (`TEXT NOT NULL`), `vector` (`BLOB NOT NULL`), `PRIMARY KEY (file_id, chunk_index)`.
+- **`ai_summaries`**, **`ai_search_overviews`**, and **`ai_usage`**:
+  - Cached AI file summaries and search overviews (deleted when their parent analysis is deleted) plus per-UTC-day usage counters for rate limits and cost estimation.
 
-All child tables cascade on `DELETE FROM analyses`, and indexes (`idx_analyses_repo_sha`, `idx_files_analysis_id`, `idx_symbols_file_id`, `idx_imports_file_id`, `idx_imports_target_file_id`, `idx_comments_file_id`, `idx_members_file_id`) accelerate neighbor lookups and cache checks.
+All child tables cascade on `DELETE FROM analyses`, and indexes (`idx_analyses_repo_sha`, `idx_files_analysis_id`, `idx_symbols_file_id`, `idx_imports_file_id`, `idx_imports_target_file_id`, `idx_comments_file_id`, `idx_members_file_id`, `idx_embeddings_file_id`, `idx_ai_summaries_analysis_path`) accelerate neighbor lookups and cache checks.
 
 ### Types and Constraints
 - Every table is `STRICT` (SQLite 3.37 or newer; older libraries fall back to
   ordinary tables with the same constraints), so SQLite itself rejects a value
   of the wrong type, such as text in `line_count`.
 - Columns with a fixed set of values carry a `CHECK` built from the matching
-  `Literal` in `repolens.graph.models`: `analyses.status` (`AnalysisStatus`),
-  `analyses.stage` (`AnalysisStage` or `NULL`), `symbols.kind`,
+  `Literal` in [`repolens.graph.models`](repolens/graph/models.py): `analyses.status` (`AnalysisStatus`),
+  `analyses.stage` (`AnalysisStage` or `NULL`), `analyses.semantic_status` (`SemanticStatus` or `NULL`), `symbols.kind`,
   `imports.kind`, `comments.kind`, and `members.kind`. Adding a value to one of
   those `Literal`s is enough to allow it in the database.
 - Booleans (`from_cache`, `parsed`) are `INTEGER` 0 or 1; counts, line
   numbers, and `line_count` are non-negative `INTEGER`s; timestamps are `REAL`
   POSIX seconds; ids, paths, and names are `TEXT`.
 - The schema version lives in `PRAGMA user_version` (`SCHEMA_VERSION` in
-  `repolens.graph.schema`). The store is a 24-hour cache, so there are no
-  migrations: opening a database written at another version drops its tables
-  and recreates them empty. Bump `SCHEMA_VERSION` whenever a table, column, or
-  constraint changes.
+  [`repolens/graph/schema.py`](repolens/graph/schema.py), currently `8`). The store is a 24-hour cache, so there are no general migrations: version 7 migrates cleanly in place, while older versions drop and recreate the tables empty. Bump `SCHEMA_VERSION` whenever a table, column, or constraint changes.
 
 ```python
 from repolens.graph import AnalysisRecord, AnalyzedFile, SqliteGraphStore
@@ -367,13 +369,15 @@ results = SearchService(store).search("analysis-1", "main")
 
 ## FastAPI Application and Endpoints (`repolens.api`)
 
-`repolens.api.app.create_app(store, runner)` creates the unified FastAPI application whose OpenAPI schema matches `frontend/src/api/types.ts`:
+`repolens.api.app.create_app(store, runner)` creates the unified FastAPI application whose OpenAPI schema matches [`frontend/src/api/types.ts`](../frontend/src/api/types.ts):
 - `POST /analyses` — Validates the GitHub URL, resolves the ref to a commit SHA, reuses a non-expired cached analysis for `(repo, sha)` or starts a new analysis, returning `{analysisId, sha, status}`.
-- `GET /analyses/{analysis_id}` — Returns lifecycle status, active stage, summary counts, cache flag, ISO-8601 timestamps, and any structured error.
+- `GET /analyses/{analysis_id}` — Returns lifecycle status, active stage, summary counts, cache flag, `semanticSearch`, ISO-8601 timestamps, and any structured error.
 - `DELETE /analyses/{analysis_id}` — Cancels a queued or running analysis (`204 No Content`).
 - `GET /analyses/{analysis_id}/graph` — Returns `{modules, files, edges}` for the interactive dependency map (`repolens.graph.endpoints`).
 - `GET /analyses/{analysis_id}/files/{file_path:path}` — Returns `{path, module, parsed, lineCount, symbols, imports, importedBy, sourceUrl}` with pinned GitHub blob and `#L<line>` URLs.
-- `GET /analyses/{analysis_id}/search` — Queries `SearchService(store)` and returns ranked files with 1-based reading-order `position` and match line numbers.
+- `GET /analyses/{analysis_id}/overview` — Returns the onboarding overview (`entryPoints`, `coreFiles`, `tour`) built by `repolens.onboarding.OverviewService` (overlaying cached verified AI descriptions if available).
+- `GET /analyses/{analysis_id}/search` — Queries `SearchService(store)` with optional `intent` (`overall`, `implementation`, `configuration`, `tests`) and returns ranked files with 1-based reading-order `position`, match evidence, `testRecommendations`, and `semanticStatus`.
+- AI summary and search overview endpoints (`/ai/status`, `/analyses/{analysis_id}/ai-summaries/{path}`, `/analyses/{analysis_id}/ai-search-overview`) — See [AI File Summaries (`repolens.ai`)](#ai-file-summaries-repolensai) below.
 
 Parameters are typed, and every rejection uses the `{code, message, hint}`
 error shape:
@@ -417,6 +421,8 @@ by environment variables:
 | `REPOLENS_EMBEDDING_CACHE` | FastEmbed default | Directory containing the local BGE-small ONNX model |
 | `GITHUB_TOKEN` | unset | Raises GitHub's API rate limit |
 
+Resource and concurrency settings (`REPOLENS_EMBEDDINGS_ENABLED`, `REPOLENS_EMBEDDING_THREADS`, `REPOLENS_EMBEDDING_BATCH_SIZE`, `REPOLENS_MAX_EMBEDDING_CHUNKS`, `REPOLENS_MAX_CONCURRENT_ANALYSES`) are defined in [`repolens/resources.py`](repolens/resources.py) and documented in [`docs/system-requirements.md`](../docs/system-requirements.md#configuration).
+
 A file-backed store uses write-ahead logging. Its schema version is checked
 on startup, and a database written by another version is rebuilt empty (see
 [Types and Constraints](#types-and-constraints)).
@@ -452,12 +458,19 @@ analysis, which is what the frontend shows while it polls
 `GET /analyses/{id}`:
 
 1. **downloading**: `GitHubSource` downloads and extracts the archive into a
-   temporary directory, deleted once the analysis finishes.
+   temporary directory, deleted once parsing finishes.
 2. **filtering**: fails with `NO_PYTHON_FILES` if no file has an analyzer.
 3. **parsing**: `AnalysisService` parses every supported file.
 4. **classifying**: `classify_imports` resolves each import against the file
    list (see below).
-5. **storing**: the graph is saved and the analysis marked `completed`.
+5. **indexing**: `SqliteGraphStore.build_semantic_index` computes local
+   `BAAI/bge-small-en-v1.5` embedding vectors within the configured resource
+   and chunk limits (falling back to keyword-only search if disabled or over
+   budget).
+6. **storing**: the graph and embeddings are saved and the analysis is marked
+   `completed`.
+
+(Defined in [`repolens/pipeline/runner.py`](repolens/pipeline/runner.py).)
 
 A cancel (`DELETE /analyses/{id}`) stops the pipeline at the next stage and is
 never overwritten by a later result. An ingestion error fails the analysis
@@ -509,7 +522,7 @@ as `semantic`. Whitespace-only queries are rejected; the default page size is
 `repolens.api.search.install_search_api(app, search_service)` mounts
 `GET /analyses/{analysis_id}/search?q=...&offset=0&limit=20`. A successful
 response contains `results` (path, score, reason, and match evidence), `total`,
-`offset`, `limit`, and `has_more`. Errors use the pitch's `{code, message,
+`offset`, `limit`, and `has_more`. Errors use the API's `{code, message,
 hint}` shape. A missing or expired analysis returns `ANALYSIS_UNAVAILABLE`
 with a re-analysis hint. Request validation is scoped to the search route and
 does not override the host app's other API errors.
@@ -535,8 +548,8 @@ install_search_api(app, SearchService(store))
 The mini repository fixture contains authentication, user-account, and
 billing files, a hand-annotated `search_index.json`, and expected reading
 orders for representative queries. Its Python source is not executed. The
-fixture index is a stand-in for the future analyzer/graph adapter, so this
-demo exercises real HTTP/API/search behavior but does not ingest a Git repo.
+fixture index is a static fixture in place of a live analyzed repository, so this
+demo exercises real HTTP/API/search behavior without fetching a Git repo.
 
 Install backend and development dependencies (from `backend/`):
 
@@ -573,11 +586,11 @@ python -m benchmarks.search_precision            # print the comparison table
 python -m benchmarks.search_precision --write    # refresh measured_precision.json
 ```
 
-Measured top-5 precision, overall: **RepoLens-hybrid 0.310, keyword-only 0.250,
-grep 0.040**, against an ideal ceiling of 0.340. Hybrid is no worse than
+Measured top-5 precision, overall: **RepoLens-hybrid 0.260, keyword-only 0.210,
+grep 0.040** (`grep+rank` 0.060), against an ideal ceiling of 0.340 (see [`benchmarks/measured_precision.json`](benchmarks/measured_precision.json)). Hybrid is no worse than
 keyword-only on any labeled query. Tests check labels, keyword reproducibility,
 and the recorded per-query hybrid gate without downloading a model.
-`benchmarks/README.md` has the per-repository table and labeling details.
+[`benchmarks/README.md`](benchmarks/README.md) has the per-repository table and labeling details.
 
 ## Import Classification Measurement (`benchmarks`)
 
@@ -765,7 +778,7 @@ end-to-end deployment.
   changing the model, `PROMPT_VERSION` or the summary `SCHEMA_VERSION` is a
   cache miss. `ai_usage` counts calls, tokens and failures per UTC day and
   enforces the daily limit in one transaction. Both tables are part of the
-  graph schema (version 5), so an older database is rebuilt as usual.
+  graph schema (version 8; see [`repolens/graph/schema.py`](repolens/graph/schema.py)), so an older database is migrated or rebuilt as usual.
 - Concurrent requests for one file share one generation; at most
   `REPOLENS_AI_MAX_CONCURRENT_REQUESTS` model calls run at once. Routes run on
   FastAPI's worker threads, so a slow call never blocks the event loop.
@@ -785,7 +798,7 @@ end-to-end deployment.
 
 ## Tests
 
-Backend tests use [pytest](https://docs.pytest.org/). From `backend/`:
+For full setup and test-writing guidelines, see [`TESTING.md`](../TESTING.md#backend-python). Backend tests use [pytest](https://docs.pytest.org/). From `backend/`:
 
 ```bash
 uv sync --locked
@@ -802,10 +815,10 @@ same pinned versions, and `python -m pytest` runs the suite.)
 To add a test, create `tests/test_<feature>.py` and write functions named
 `test_*` that use plain `assert`. Shared fixtures live in `tests/conftest.py`;
 `test_search_scoring.py` is a short example. Existing `unittest.TestCase`
-classes also run under pytest unchanged. The Backend GitHub Actions workflow
+classes also run under pytest unchanged. The Backend GitHub Actions workflow ([`.github/workflows/backend.yml`](../.github/workflows/backend.yml))
 runs the suite for every pull request that touches `backend/`: on the pinned
-Python from `../.python-version` with the locked dependencies, and in a
-compatibility job on Python 3.11 (the minimum) and the newest Python release.
+Python from [`../.python-version`](../.python-version) with the locked dependencies, and in a
+compatibility job on Python 3.11 (the minimum) and Python 3.14.
 
 ### End-to-end test
 

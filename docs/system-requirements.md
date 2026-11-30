@@ -4,7 +4,7 @@ RepoLens runs as one process: the FastAPI backend, which also serves the
 frontend. Almost all of its memory and CPU goes to **semantic indexing**, which
 runs a small local embedding model (`BAAI/bge-small-en-v1.5` through FastEmbed
 and ONNX Runtime) on the CPU. Optional AI summaries use a remote provider
-when explicitly enabled; see the backend README for the data sent.
+when explicitly enabled; see [backend/README.md](../backend/README.md#ai-file-summaries-repolensai) for the data sent.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ memory does not depend on CPU speed.
 ## Configuration
 
 Set these in the environment (for example under `environment:` in
-`compose.yaml`). Invalid values stop the server at startup with a message
+[`compose.yaml`](../compose.yaml); implemented in [`backend/repolens/resources.py`](../backend/repolens/resources.py)). Invalid values stop the server at startup with a message
 naming the variable.
 
 | Variable | Default | What it does |
@@ -69,8 +69,8 @@ pyvmomi has fewer files than RepoLens but its generated bindings hold about
 
 ### Measured before and after
 
-Same container, same pinned repositories (RepoLens `0c1bcea`, pyvmomi
-`75a18fd`, numpy `85c4843`), default settings:
+Measured using [`backend/benchmarks/memory_profile.py`](../backend/benchmarks/README.md#memory-and-time-of-a-real-analysis) in the same container, on the same pinned repositories (RepoLens `0c1bcea`, pyvmomi
+`75a18fd`, numpy `85c4843`), with default settings:
 
 | Repository | Files | Chunks | Before: time / peak RSS / peak virtual | After |
 | --- | ---: | ---: | --- | --- |
@@ -88,10 +88,10 @@ what the out-of-memory killer acts on.
 
 ## The dependency map
 
-Laying out the map (Dagre) runs in a Web Worker, so it never freezes the page,
+Laying out the map (Dagre) runs in a Web Worker ([`useMapLayout.ts`](../frontend/src/components/map/useMapLayout.ts)), so it never freezes the page,
 and a layout that runs past 10 seconds is stopped and the file list shown
 instead. Before laying anything out, the map counts the boxes and import lines
-it would draw. It draws at most **400 boxes and 1,000 lines**; a folder whose
+it would draw ([`mapBudget.ts`](../frontend/src/components/map/mapBudget.ts)). It draws at most **400 boxes and 1,000 lines**; a folder whose
 opening would pass that stays closed and the map says why. A repository whose
 map is too large even with every folder closed is shown as the file list.
 
