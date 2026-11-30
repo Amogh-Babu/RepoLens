@@ -10,7 +10,10 @@ from search_fixture import MiniRepoSearchIndex
 
 
 class SearchApiTest(unittest.TestCase):
+    """Represent SearchApiTest."""
+
     def setUp(self) -> None:
+        """Set up the search test client."""
         index = MiniRepoSearchIndex()
         app = FastAPI()
         install_search_api(app, SearchService(index))
@@ -52,7 +55,9 @@ class SearchApiTest(unittest.TestCase):
         self.assertEqual("INVALID_REQUEST", response.json()["code"])
 
     def test_missing_analysis_returns_reanalysis_hint(self) -> None:
-        response = self.client.get("/analyses/expired/search", params={"q": "login"})
+        response = self.client.get(
+            "/analyses/expired/search", params={"q": "login"}
+        )
 
         self.assertEqual(404, response.status_code)
         self.assertEqual("ANALYSIS_UNAVAILABLE", response.json()["code"])
@@ -67,11 +72,13 @@ class SearchApiTest(unittest.TestCase):
         self.assertEqual(422, response.status_code)
         self.assertEqual("INVALID_REQUEST", response.json()["code"])
 
-    def test_search_validation_does_not_override_other_api_routes(self) -> None:
+    def test_search_validation_does_not_override_other_api_routes(
+            self) -> None:
         app = FastAPI()
 
         @app.get("/other")
         def other_route(value: int) -> dict[str, int]:
+            """Perform other route operations."""
             return {"value": value}
 
         index = MiniRepoSearchIndex()

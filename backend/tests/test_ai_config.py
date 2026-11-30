@@ -49,11 +49,15 @@ def test_every_documented_variable_is_read() -> None:
     assert (config.max_concurrent_requests, config.daily_call_limit) == (1, 5)
     assert config.client_hourly_limit == 3
     assert config.reasoning_effort == "low"
-    assert (config.input_cost_per_million, config.output_cost_per_million) == (0.25, 2.0)
+    assert (config.input_cost_per_million, config.output_cost_per_million) == (
+        0.25,
+        2.0,
+    )
 
 
 def test_a_zero_client_hourly_limit_turns_the_per_visitor_limit_off() -> None:
-    config = AiConfig.from_environment({"REPOLENS_AI_CLIENT_HOURLY_LIMIT": "0"})
+    config = AiConfig.from_environment(
+        {"REPOLENS_AI_CLIENT_HOURLY_LIMIT": "0"})
 
     assert config.client_hourly_limit == 0
 

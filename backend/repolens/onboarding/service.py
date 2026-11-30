@@ -11,7 +11,15 @@ from repolens.search.models import SearchDocument
 
 
 _ENTRY_NAMES = frozenset(
-    {"__main__.py", "main.py", "manage.py", "app.py", "asgi.py", "wsgi.py", "cli.py"}
+    {
+        "__main__.py",
+        "main.py",
+        "manage.py",
+        "app.py",
+        "asgi.py",
+        "wsgi.py",
+        "cli.py",
+    }
 )
 _APP_FACTORY_SYMBOLS = frozenset(
     {
@@ -24,7 +32,9 @@ _APP_FACTORY_SYMBOLS = frozenset(
         "get_asgi_application",
     }
 )
-_APP_INSTANCE_SYMBOLS = frozenset({"app", "application", "server", "api", "cli"})
+_APP_INSTANCE_SYMBOLS = frozenset(
+    {"app", "application", "server", "api", "cli"}
+)
 _MAIN_FUNCTION_SYMBOLS = frozenset({"main", "cli", "main_cli", "entrypoint"})
 _FRAMEWORK_MODULES = frozenset(
     {
@@ -49,12 +59,14 @@ _FRAMEWORK_MODULES = frozenset(
 
 
 class OverviewService:
-    """Create a repo-specific onboarding guide without retaining source files."""
+    """Create a repo-specific onboarding guide without retaining source
+    files."""
 
     def __init__(self, store: GraphStore) -> None:
         self._store = store
 
     def get_overview(self, analysis_id: str) -> dict[str, Any]:
+        """Perform get overview operations."""
         graph = self._store.get_graph(analysis_id)
         documents = self._store.get_search_documents(analysis_id)
         return build_overview(graph, documents)
@@ -64,7 +76,8 @@ def build_overview(
     graph: DependencyGraph,
     documents: tuple[SearchDocument, ...] | list[SearchDocument],
 ) -> dict[str, Any]:
-    """Summarize entry points, central files, packages and a dependency-first tour."""
+    """Summarize entry points, central files, packages and a
+        dependency-first tour."""
     documents_by_path = {document.path: document for document in documents}
     categories = {
         file.path: file_categories.file_category(file.path)
@@ -78,9 +91,16 @@ def build_overview(
 
     entry_candidates: list[tuple[str, str]] = []
     for file in graph.files:
-        if not file.parsed or categories[file.path] in ("test", "docs", "migration", "config"):
+        if not file.parsed or categories[file.path] in (
+            "test",
+            "docs",
+            "migration",
+            "config",
+        ):
             continue
-        reason = _entry_point_reason(file.path, documents_by_path.get(file.path))
+        reason = _entry_point_reason(
+            file.path, documents_by_path.get(file.path)
+        )
         if reason is not None:
             entry_candidates.append((file.path, reason))
 
@@ -137,18 +157,22 @@ def build_overview(
         for module_id in sorted(modules, key=str.casefold)
     ]
     max_layer = max(module_layers.values(), default=0)
-    layers = [
-        {
-            "depth": depth,
-            "name": "Foundations" if depth == 0 else f"Layer {depth + 1}",
-            "packages": [
-                module_id
-                for module_id in sorted(modules, key=str.casefold)
-                if module_layers.get(module_id, 0) == depth
-            ],
-        }
-        for depth in range(max_layer + 1)
-    ] if modules else []
+    layers = (
+        [
+            {
+                "depth": depth,
+                "name": "Foundations" if depth == 0 else f"Layer {depth + 1}",
+                "packages": [
+                    module_id
+                    for module_id in sorted(modules, key=str.casefold)
+                    if module_layers.get(module_id, 0) == depth
+                ],
+            }
+            for depth in range(max_layer + 1)
+        ]
+        if modules
+        else []
+    )
     areas = _feature_areas(graph, dependencies, dependents, categories)
     tour = _reading_tour(
         graph,
@@ -185,10 +209,15 @@ def _entry_point_reason(
     path: str,
     document: SearchDocument | None,
 ) -> str | None:
-    """Return why `path` is an entry point from its code markers, symbols, or name."""
+    """Return why `path` is an entry point from its code markers,
+        symbols, or name."""
     name = PurePosixPath(path).name.casefold()
     markers = set(document.entry_markers) if document is not None else set()
-    symbols = {sym.casefold() for sym in document.symbols} if document is not None else set()
+    symbols = (
+        {sym.casefold() for sym in document.symbols}
+        if document is not None
+        else set()
+    )
     framework_refs = (
         {
             ref.lstrip(".").split(".", 1)[0].casefold()
@@ -209,7 +238,7 @@ def _entry_point_reason(
     if "app_factory" in markers or (symbols & _APP_FACTORY_SYMBOLS):
         return "Defines an application factory function."
     if "cli_decorator" in markers or (
-        ( "main_function" in markers or (symbols & _MAIN_FUNCTION_SYMBOLS) )
+        ("main_function" in markers or (symbols & _MAIN_FUNCTION_SYMBOLS))
         and (name in _ENTRY_NAMES or bool(framework_refs))
     ):
         return "Defines a command-line entry point."
@@ -248,17 +277,23 @@ def _page_rank(
     scores = {path: 1 / count for path in eligible}
     damping = 0.85
     for _ in range(40):
-        sink_score = sum(scores[path] for path in eligible if not outgoing[path])
+        sink_score = sum(
+            scores[path] for path in eligible if not outgoing[path]
+        )
         next_scores = {
             path: (1 - damping) / count + damping * sink_score / count
             for path in eligible
         }
         for path in eligible:
             for importer in incoming[path]:
-                next_scores[path] += damping * scores[importer] / len(outgoing[importer])
+                next_scores[path] += (
+                    damping * scores[importer] / len(outgoing[importer])
+                )
         scores = next_scores
 
-    return sorted(scores.items(), key=lambda item: (-item[1], item[0].casefold()))
+    return sorted(
+        scores.items(), key=lambda item: (-item[1], item[0].casefold())
+    )
 
 
 def _module_layers(
@@ -269,16 +304,16 @@ def _module_layers(
     cyclic: set[str] = set()
     while remaining:
         ready = {
-            module
-            for module in remaining
-            if not (outgoing[module] & remaining)
-        }
+            module for module in remaining if not (
+                outgoing[module] & remaining)}
         if not ready:
             ready = remaining.copy()
             cyclic.update(ready)
         for module in ready:
             dependencies = outgoing[module] & layers.keys()
-            layers[module] = max((layers[item] + 1 for item in dependencies), default=0)
+            layers[module] = max(
+                (layers[item] + 1 for item in dependencies), default=0
+            )
         remaining.difference_update(ready)
     return layers, cyclic
 
@@ -290,9 +325,7 @@ def _feature_areas(
     categories: dict[str, str],
 ) -> list[dict[str, Any]]:
     nodes = {
-        file.path
-        for file in graph.files
-        if categories[file.path] == "source"
+        file.path for file in graph.files if categories[file.path] == "source"
     }
     labels = {path: path for path in nodes}
     for _ in range(8):
@@ -303,7 +336,9 @@ def _feature_areas(
             if not neighbors:
                 continue
             counts = Counter(labels[neighbor] for neighbor in neighbors)
-            label = min(counts, key=lambda value: (-counts[value], value.casefold()))
+            label = min(
+                counts, key=lambda value: (-counts[value], value.casefold())
+            )
             if label != labels[path]:
                 updated[path] = label
                 changed = True
@@ -323,10 +358,15 @@ def _feature_areas(
                 "id": paths[0],
                 "name": name,
                 "files": paths,
-                "summary": f"{len(paths)} files connected by internal imports.",
-            }
-        )
-    return sorted(areas, key=lambda area: (area["name"].casefold(), area["id"]))
+                "summary": (
+                    f"{len(paths)} files connected by internal imports."
+                ),
+            })
+    return sorted(
+        areas,
+        key=lambda area: (
+            area["name"].casefold(),
+            area["id"]))
 
 
 def _area_name(paths: list[str]) -> str:
@@ -353,6 +393,7 @@ def _reading_tour(
     visited: set[str] = set()
 
     def visit(path: str) -> None:
+        """Perform visit operations."""
         if path in visited:
             return
         visited.add(path)
@@ -382,9 +423,13 @@ def _reading_tour(
             "reason": (
                 "Start here: this is a conventional application entry point."
                 if path in entry_set
-                else f"Read before its callers: {len(dependents[path])} files import it."
+                else (
+                    f"Read before its callers: {len(dependents[path])} "
+                    "files import it."
+                )
                 if dependents[path]
-                else "A central source file that anchors the repository structure."
+                else "A central source file that anchors the repository "
+                     "structure."
             ),
             "summary": _summary(path, documents, dependents),
         }
@@ -394,7 +439,9 @@ def _reading_tour(
 
 def first_docstring_line(document: SearchDocument) -> str:
     """Return the first line of a file's first non-empty docstring, or ''."""
-    docstring = next((line.strip() for line in document.docstrings if line.strip()), "")
+    docstring = next(
+        (line.strip() for line in document.docstrings if line.strip()), ""
+    )
     return docstring.splitlines()[0][:180] if docstring else ""
 
 

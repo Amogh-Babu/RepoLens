@@ -1,4 +1,5 @@
-"""Scoring and query-parsing checks for `SearchService`, written as pytest tests.
+"""Scoring and query-parsing checks for `SearchService`, written as pytest\
+tests.
 
 These complement the unittest-style cases in test_search_service.py; pytest runs
 both. New backend tests should follow this style: plain functions, bare
@@ -20,7 +21,9 @@ from repolens.search import PaginationValidationError, SearchDocument
     ],
     ids=["filename", "symbol", "reference"],
 )
-def test_each_field_contributes_its_weight(make_search_service, document, expected_score):
+def test_each_field_contributes_its_weight(
+    make_search_service, document, expected_score
+):
     page = make_search_service(document).search("analysis-1", "auth")
 
     assert page.results[0].score == expected_score
@@ -38,14 +41,20 @@ def test_query_is_case_insensitive_and_deduplicates_terms(make_search_service):
 
 def test_matching_dependents_add_to_score(make_search_service):
     service = make_search_service(
-        SearchDocument(path="auth/core.py", depended_on_by=("auth/views.py", "other.py")),
+        SearchDocument(
+            path="auth/core.py", depended_on_by=("auth/views.py", "other.py")
+        ),
         SearchDocument(path="auth/views.py"),
     )
 
     page = service.search("analysis-1", "auth")
 
-    # Only auth/views.py matches the query, so core.py gets one 1.5-point bonus.
-    assert [result.path for result in page.results] == ["auth/core.py", "auth/views.py"]
+    # Only auth/views.py matches the query, so core.py gets one 1.5-point
+    # bonus.
+    assert [result.path for result in page.results] == [
+        "auth/core.py",
+        "auth/views.py",
+    ]
     assert page.results[0].score - page.results[1].score == 1.5
 
 
@@ -57,7 +66,10 @@ def test_repeated_mentions_do_not_outweigh_a_definition(make_search_service):
 
     page = service.search("analysis-1", "pipeline")
 
-    assert [result.path for result in page.results] == ["src/core.py", "src/noisy.py"]
+    assert [result.path for result in page.results] == [
+        "src/core.py",
+        "src/noisy.py",
+    ]
 
 
 def _goal_service(make_search_service):
@@ -71,8 +83,16 @@ def _goal_service(make_search_service):
 @pytest.mark.parametrize(
     ("intent", "expected", "note"),
     [
-        ("tests", "tests/pipeline.py", "Ranked higher: a test or example file."),
-        ("configuration", "config/pipeline.py", "Ranked higher: a configuration file."),
+        (
+            "tests",
+            "tests/pipeline.py",
+            "Ranked higher: a test or example file.",
+        ),
+        (
+            "configuration",
+            "config/pipeline.py",
+            "Ranked higher: a configuration file.",
+        ),
     ],
 )
 def test_a_reading_goal_ranks_its_files_higher(
@@ -87,13 +107,18 @@ def test_a_reading_goal_ranks_its_files_higher(
     assert len(page.matched_paths) == (3 if intent == "tests" else 2)
 
 
-def test_the_implementation_goal_ranks_tests_and_config_lower(make_search_service):
+def test_the_implementation_goal_ranks_tests_and_config_lower(
+    make_search_service,
+):
     page = _goal_service(make_search_service).search(
         "analysis-1", "pipeline", intent="implementation"
     )
     by_path = {result.path: result for result in page.results}
 
-    assert max(page.results, key=lambda result: result.score).path == "app/pipeline.py"
+    assert (
+        max(page.results, key=lambda result: result.score).path
+        == "app/pipeline.py"
+    )
     # Only the files the goal moved say so.
     assert "Ranked" not in by_path["app/pipeline.py"].reason
     assert "tests/pipeline.py" not in by_path

@@ -41,12 +41,15 @@ def _zip_bytes(entries: dict[str, str]) -> bytes:
 class _StubFetcher:
     """Archive fetcher that writes prepared bytes instead of downloading."""
 
-    def __init__(self, payload: bytes = b"", error: Exception | None = None) -> None:
+    def __init__(
+        self, payload: bytes = b"", error: Exception | None = None
+    ) -> None:
         self._payload = payload
         self._error = error
         self.calls: list[tuple[str, Path]] = []
 
     def fetch(self, url: str, destination: Path) -> int:
+        """Perform fetch operations."""
         self.calls.append((url, destination))
         if self._error is not None:
             raise self._error
@@ -88,23 +91,32 @@ def test_requests_the_archive_url_pinned_to_the_commit(tmp_path: Path) -> None:
     fetcher = _repo_fetcher()
     source = GitHubSource(fetcher=fetcher)
 
-    source.fetch_snapshot(f"{REPO_URL}.git", SHA.upper(), tmp_path / "snapshot")
+    source.fetch_snapshot(
+        f"{REPO_URL}.git",
+        SHA.upper(),
+        tmp_path / "snapshot")
 
     assert [url for url, _ in fetcher.calls] == [ARCHIVE_URL]
 
 
-def test_normalizes_the_repo_url_and_sha_in_the_snapshot(tmp_path: Path) -> None:
+def test_normalizes_the_repo_url_and_sha_in_the_snapshot(
+    tmp_path: Path,
+) -> None:
     source = GitHubSource(fetcher=_repo_fetcher())
 
     snapshot = source.fetch_snapshot(
-        "https://www.github.com/octocat/hello-world.git/", SHA.upper(), tmp_path / "s"
+        "https://www.github.com/octocat/hello-world.git/",
+        SHA.upper(),
+        tmp_path / "s",
     )
 
     assert snapshot.repo == REPO_URL
     assert snapshot.sha == SHA
 
 
-def test_deletes_the_downloaded_archive_after_extracting(tmp_path: Path) -> None:
+def test_deletes_the_downloaded_archive_after_extracting(
+    tmp_path: Path,
+) -> None:
     fetcher = _repo_fetcher()
     source = GitHubSource(fetcher=fetcher)
     destination = tmp_path / "snapshot"
@@ -155,7 +167,10 @@ def test_does_not_import_or_execute_repository_code(tmp_path: Path) -> None:
         ("", InvalidRepoUrlError),
         ("not a url", InvalidRepoUrlError),
         ("http://github.com/octocat/hello-world", InvalidRepoUrlError),
-        ("https://github.com/octocat/hello-world/tree/main", InvalidRepoUrlError),
+        (
+            "https://github.com/octocat/hello-world/tree/main",
+            InvalidRepoUrlError,
+        ),
         ("https://gitlab.com/octocat/hello-world", UnsupportedHostError),
     ],
 )
@@ -204,7 +219,9 @@ def test_refuses_to_extract_over_an_existing_snapshot(tmp_path: Path) -> None:
     assert existing.read_text() == "keep me\n"
 
 
-def test_discards_the_partial_snapshot_when_extraction_fails(tmp_path: Path) -> None:
+def test_discards_the_partial_snapshot_when_extraction_fails(
+    tmp_path: Path,
+) -> None:
     payload = _zip_bytes(
         {f"{PREFIX}/ok.py": "x = 1\n", "../escaped.py": "pwned = True\n"}
     )
@@ -221,7 +238,8 @@ def test_discards_the_partial_snapshot_when_extraction_fails(tmp_path: Path) -> 
 def test_propagates_download_failures_without_leaving_a_snapshot(
     tmp_path: Path,
 ) -> None:
-    fetcher = _StubFetcher(error=ArchiveDownloadError("GitHub is unreachable."))
+    fetcher = _StubFetcher(
+        error=ArchiveDownloadError("GitHub is unreachable."))
     source = GitHubSource(fetcher=fetcher)
     destination = tmp_path / "snapshot"
 

@@ -1,4 +1,5 @@
-"""Unit tests for repository URL, commit SHA, and archive URL validation (#21)."""
+"""Unit tests for repository URL, commit SHA, and archive URL validation
+(#21)."""
 
 import pytest
 
@@ -83,7 +84,8 @@ def test_parse_repo_url_rejects_invalid_urls(raw_url: str) -> None:
     ],
 )
 def test_parse_repo_url_rejects_explicit_ports(raw_url: str) -> None:
-    """Only the documented https://github.com/<owner>/<repo> form is accepted."""
+    """Only the documented https://github.com/<owner>/<repo> form
+        is accepted."""
     with pytest.raises(InvalidRepoUrlError) as excinfo:
         parse_repo_url(raw_url)
 
@@ -155,7 +157,9 @@ def test_ingestion_errors_serialize_to_the_api_error_shape() -> None:
         (f"  {VALID_SHA}  ", VALID_SHA),
     ],
 )
-def test_normalize_commit_sha_lowercases_full_shas(raw_sha: str, expected: str) -> None:
+def test_normalize_commit_sha_lowercases_full_shas(
+    raw_sha: str, expected: str
+) -> None:
     assert normalize_commit_sha(raw_sha) == expected
 
 
@@ -174,7 +178,9 @@ def test_normalize_commit_sha_lowercases_full_shas(raw_sha: str, expected: str) 
         "v1.0.0",
     ],
 )
-def test_normalize_commit_sha_rejects_anything_but_a_full_sha(raw_sha: str) -> None:
+def test_normalize_commit_sha_rejects_anything_but_a_full_sha(
+    raw_sha: str,
+) -> None:
     with pytest.raises(InvalidCommitShaError) as excinfo:
         normalize_commit_sha(raw_sha)
 

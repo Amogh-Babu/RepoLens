@@ -46,6 +46,7 @@ class ClientRateLimiter:
 
     @property
     def limit(self) -> int:
+        """Perform limit operations."""
         return self._limit
 
     def acquire(self, client: str) -> float | None:
@@ -138,8 +139,11 @@ class AiGate:
         self._config = config
         self.clock = clock
         self.slot_wait_seconds = slot_wait_seconds
-        self._slots = threading.BoundedSemaphore(config.max_concurrent_requests)
-        self._client_limiter = ClientRateLimiter(config.client_hourly_limit, clock)
+        self._slots = threading.BoundedSemaphore(
+            config.max_concurrent_requests)
+        self._client_limiter = ClientRateLimiter(
+            config.client_hourly_limit, clock
+        )
 
     def acquire_client(self, client: str | None) -> float | None:
         """Count one new generation against `client`'s hourly budget.
@@ -157,7 +161,9 @@ class AiGate:
         try:
             return self._client_limiter.acquire(client)
         except ClientLimitReached as limited:
-            raise ClientLimitError(limited.limit, limited.retry_after_seconds) from None
+            raise ClientLimitError(
+                limited.limit, limited.retry_after_seconds
+            ) from None
 
     def release_client(self, client: str | None, ticket: float | None) -> None:
         """Give back a generation that ended before any model call."""

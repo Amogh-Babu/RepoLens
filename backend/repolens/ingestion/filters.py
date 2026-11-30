@@ -19,87 +19,78 @@ from typing import Literal
 from repolens.ingestion.errors import FileTooLargeError, RepositoryTooLargeError
 from repolens.ingestion.models import ArchiveLimits, Snapshot
 
-
 ExclusionReason = Literal["metadata", "vendored", "generated", "too_large"]
 
 # Version-control and tooling directories: machine state, never source.
-METADATA_DIRECTORY_NAMES = frozenset(
-    {
-        ".bzr",
-        ".cache",
-        ".git",
-        ".gradle",
-        ".hg",
-        ".idea",
-        ".mypy_cache",
-        ".nox",
-        ".pytest_cache",
-        ".ruff_cache",
-        ".svn",
-        ".terraform",
-        ".tox",
-        ".vscode",
-        "__pycache__",
-    }
-)
+METADATA_DIRECTORY_NAMES = frozenset({
+    ".bzr",
+    ".cache",
+    ".git",
+    ".gradle",
+    ".hg",
+    ".idea",
+    ".mypy_cache",
+    ".nox",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".svn",
+    ".terraform",
+    ".tox",
+    ".vscode",
+    "__pycache__",
+})
 
 # Directories holding third-party code checked into the repository.
-VENDORED_DIRECTORY_NAMES = frozenset(
-    {
-        ".eggs",
-        ".venv",
-        "bower_components",
-        "carthage",
-        "eggs",
-        "jspm_packages",
-        "node_modules",
-        "pods",
-        "site-packages",
-        "third_party",
-        "thirdparty",
-        "vendor",
-        "vendored",
-        "venv",
-        "virtualenv",
-    }
-)
+VENDORED_DIRECTORY_NAMES = frozenset({
+    ".eggs",
+    ".venv",
+    "bower_components",
+    "carthage",
+    "eggs",
+    "jspm_packages",
+    "node_modules",
+    "pods",
+    "site-packages",
+    "third_party",
+    "thirdparty",
+    "vendor",
+    "vendored",
+    "venv",
+    "virtualenv",
+})
 
 # Directories holding build output or other generated artifacts.
-GENERATED_DIRECTORY_NAMES = frozenset(
-    {
-        ".next",
-        ".nuxt",
-        ".parcel-cache",
-        ".serverless",
-        ".svelte-kit",
-        "__generated__",
-        "build",
-        "coverage",
-        "dist",
-        "htmlcov",
-        "target",
-    }
-)
+GENERATED_DIRECTORY_NAMES = frozenset({
+    ".next",
+    ".nuxt",
+    ".parcel-cache",
+    ".serverless",
+    ".svelte-kit",
+    "__generated__",
+    "build",
+    "coverage",
+    "dist",
+    "htmlcov",
+    "target",
+})
 
 # Dependency lock files and other whole-file generated manifests.
-GENERATED_FILE_NAMES = frozenset(
-    {
-        "cargo.lock",
-        "composer.lock",
-        "gemfile.lock",
-        "go.sum",
-        "mix.lock",
-        "npm-shrinkwrap.json",
-        "package-lock.json",
-        "packages.lock.json",
-        "pipfile.lock",
-        "pnpm-lock.yaml",
-        "podfile.lock",
-        "poetry.lock",
-        "pubspec.lock",
-        "yarn.lock",
-    }
-)
+GENERATED_FILE_NAMES = frozenset({
+    "cargo.lock",
+    "composer.lock",
+    "gemfile.lock",
+    "go.sum",
+    "mix.lock",
+    "npm-shrinkwrap.json",
+    "package-lock.json",
+    "packages.lock.json",
+    "pipfile.lock",
+    "pnpm-lock.yaml",
+    "podfile.lock",
+    "poetry.lock",
+    "pubspec.lock",
+    "yarn.lock",
+})
 
 # Name endings that mark a file as compiled, minified, or code-generated.
 GENERATED_FILE_SUFFIXES = (
@@ -174,7 +165,8 @@ class FilterReport:
         return len(self.exclusions)
 
     def exclusion_for(self, path: str) -> FileExclusion | None:
-        """Return the exclusion recorded for `path`, or None if it is analyzed."""
+        """Return the exclusion recorded for `path`, or None if it is
+        analyzed."""
         for exclusion in self.exclusions:
             if exclusion.path == path:
                 return exclusion
@@ -190,10 +182,10 @@ class SourceFileFilter:
     """
 
     def __init__(
-        self,
-        limits: ArchiveLimits = ArchiveLimits(),
-        extra_excluded_directories: Iterable[str] = (),
-        extra_excluded_suffixes: Iterable[str] = (),
+            self,
+            limits: ArchiveLimits = ArchiveLimits(),
+            extra_excluded_directories: Iterable[str] = (),
+            extra_excluded_suffixes: Iterable[str] = (),
     ) -> None:
         """Initialize the filter.
 
@@ -206,20 +198,20 @@ class SourceFileFilter:
         """
         self._limits = limits
         self._extra_directories = frozenset(
-            name.strip("/").lower() for name in extra_excluded_directories if name
-        )
-        self._extra_suffixes = tuple(
-            suffix.lower() for suffix in extra_excluded_suffixes if suffix
-        )
+            name.strip("/").lower() for name in extra_excluded_directories
+            if name)
+        self._extra_suffixes = tuple(suffix.lower()
+                                     for suffix in extra_excluded_suffixes
+                                     if suffix)
 
     @property
     def limits(self) -> ArchiveLimits:
         """Return the size caps this filter applies."""
         return self._limits
 
-    def exclusion_for(
-        self, path: str, size_bytes: int | None = None
-    ) -> FileExclusion | None:
+    def exclusion_for(self,
+                      path: str,
+                      size_bytes: int | None = None) -> FileExclusion | None:
         """Return why `path` is not analyzed, or None when it should be.
 
         Args:
@@ -243,10 +235,8 @@ class SourceFileFilter:
             return FileExclusion(
                 path=path,
                 reason="too_large",
-                detail=(
-                    f"{size_bytes} bytes is more than the "
-                    f"{self._limits.max_file_bytes} byte per-file limit"
-                ),
+                detail=(f"{size_bytes} bytes is more than the "
+                        f"{self._limits.max_file_bytes} byte per-file limit"),
             )
         return None
 
@@ -309,9 +299,8 @@ class SourceFileFilter:
                 continue
             analyzable.append(path)
             analyzable_bytes += size_bytes
-            self.require_repository_within_limits(
-                len(analyzable), analyzable_bytes
-            )
+            self.require_repository_within_limits(len(analyzable),
+                                                  analyzable_bytes)
 
         return FilterReport(
             analyzable_paths=tuple(analyzable),
@@ -329,11 +318,11 @@ class SourceFileFilter:
           RepositoryTooLargeError: The snapshot's analyzable source exceeds the
             repository caps.
         """
-        return self.filter_files(_sized_paths(Path(snapshot.root), snapshot.files))
+        return self.filter_files(
+            _sized_paths(Path(snapshot.root), snapshot.files))
 
-    def require_repository_within_limits(
-        self, analyzable_count: int, analyzable_bytes: int
-    ) -> None:
+    def require_repository_within_limits(self, analyzable_count: int,
+                                         analyzable_bytes: int) -> None:
         """Raise once a repository's analyzable source passes a repository cap.
 
         Callers that analyze a tree file by file, rather than filtering a
@@ -352,37 +341,40 @@ class SourceFileFilter:
             raise RepositoryTooLargeError(
                 "This repository has more than "
                 f"{self._limits.max_analyzable_file_count} source files to "
-                "analyze, past the file limit."
-            )
+                "analyze, past the file limit.")
         if analyzable_bytes > self._limits.max_analyzable_bytes:
             raise RepositoryTooLargeError(
                 "This repository holds more than "
                 f"{self._limits.max_analyzable_bytes} bytes of source to "
-                "analyze, past the size limit."
-            )
+                "analyze, past the size limit.")
 
     def _directory_exclusion(
-        self, path: str, components: tuple[str, ...]
-    ) -> FileExclusion | None:
-        """Return the first exclusion a directory component of `path` triggers."""
+            self, path: str, components: tuple[str,
+                                               ...]) -> FileExclusion | None:
+        """Return the first exclusion a directory component of `path`
+            triggers."""
         for component in components:
             lowered = component.lower()
             if lowered in METADATA_DIRECTORY_NAMES:
                 return self._directory_reason(
-                    path, component, "metadata", "holds tool or version-control state"
+                    path,
+                    component,
+                    "metadata",
+                    "holds tool or version-control state",
                 )
             if lowered in VENDORED_DIRECTORY_NAMES:
                 return self._directory_reason(
-                    path, component, "vendored", "holds vendored third-party code"
+                    path,
+                    component,
+                    "vendored",
+                    "holds vendored third-party code",
                 )
             if lowered in self._extra_directories:
-                return self._directory_reason(
-                    path, component, "vendored", "is an excluded directory"
-                )
+                return self._directory_reason(path, component, "vendored",
+                                              "is an excluded directory")
             if lowered in GENERATED_DIRECTORY_NAMES:
-                return self._directory_reason(
-                    path, component, "generated", "holds generated build output"
-                )
+                return self._directory_reason(path, component, "generated",
+                                              "holds generated build output")
             if lowered.endswith(GENERATED_DIRECTORY_SUFFIXES):
                 return self._directory_reason(
                     path,
@@ -392,13 +384,13 @@ class SourceFileFilter:
                 )
         return None
 
-    def _directory_reason(
-        self, path: str, component: str, reason: ExclusionReason, detail: str
-    ) -> FileExclusion:
+    def _directory_reason(self, path: str, component: str,
+                          reason: ExclusionReason,
+                          detail: str) -> FileExclusion:
         """Build the exclusion for a directory component that matched a rule."""
-        return FileExclusion(
-            path=path, reason=reason, detail=f"'{component}/' {detail}"
-        )
+        return FileExclusion(path=path,
+                             reason=reason,
+                             detail=f"'{component}/' {detail}")
 
     def _name_exclusion(self, path: str, name: str) -> FileExclusion | None:
         """Return the exclusion a file's own name triggers, or None."""
@@ -410,8 +402,8 @@ class SourceFileFilter:
                 detail=f"'{name}' is a generated manifest or lock file",
             )
         if lowered.endswith(GENERATED_FILE_SUFFIXES) or (
-            self._extra_suffixes and lowered.endswith(self._extra_suffixes)
-        ):
+                self._extra_suffixes
+                and lowered.endswith(self._extra_suffixes)):
             return FileExclusion(
                 path=path,
                 reason="generated",
@@ -437,4 +429,5 @@ def _path_components(path: str) -> tuple[str, ...]:
     backslashes cannot slip a vendored directory name past the filter.
     """
     normalized = PurePosixPath(path.replace("\\", "/"))
-    return tuple(part for part in normalized.parts if part not in ("", "/", "."))
+    return tuple(part for part in normalized.parts
+                 if part not in ("", "/", "."))

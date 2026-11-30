@@ -53,7 +53,8 @@ class ImportClassifier:
     def __init__(self, file_paths: Iterable[str]) -> None:
         self._files = frozenset(file_paths)
         self._directories = _directories_of(self._files)
-        self._source_roots = _infer_source_roots(self._files, self._directories)
+        self._source_roots = _infer_source_roots(
+            self._files, self._directories)
         self._deepest_first = tuple(
             sorted(self._source_roots, key=lambda root: (-_depth(root), root))
         )
@@ -164,7 +165,7 @@ class ImportClassifier:
         A file never depends on itself, so a target that lands back on
         `source_path` is dropped.
         """
-        module = imported.raw_name[imported.level :]
+        module = imported.raw_name[imported.level:]
 
         # A dotted import cannot continue through an ordinary module file.
         # Check every parent component before resolving the complete module.
@@ -174,17 +175,21 @@ class ImportClassifier:
             parent_module = ".".join(parts[:end])
             parent_target = self._resolve_module(root, parent_module)
 
-            if parent_target is not None and not _is_package_file(parent_target):
+            if parent_target is not None and not _is_package_file(
+                parent_target
+            ):
                 return ()
 
         base_target = self._resolve_module(root, module)
 
-        names = tuple(name for name in imported.symbols if name != _STAR_IMPORT)
+        names = tuple(
+            name for name in imported.symbols if name != _STAR_IMPORT)
         submodules: list[tuple[str, str]] = []
 
         base_target = self._resolve_module(root, module)
 
-        names = tuple(name for name in imported.symbols if name != _STAR_IMPORT)
+        names = tuple(
+            name for name in imported.symbols if name != _STAR_IMPORT)
         submodules: list[tuple[str, str]] = []
         if base_target is None or _is_package_file(base_target):
             for name in names:
@@ -199,7 +204,11 @@ class ImportClassifier:
 
         resolved: list[tuple[str, str]] = []
         keeps_base = not names or len(submodules) < len(names)
-        if keeps_base and base_target is not None and base_target != source_path:
+        if (
+            keeps_base
+            and base_target is not None
+            and base_target != source_path
+        ):
             resolved.append((imported.raw_name, base_target))
         resolved.extend(submodules)
 
@@ -216,7 +225,9 @@ class ImportClassifier:
 
     def _resolve_module(self, root: str, module: str) -> str | None:
         """Return the file a dotted module name maps to below `root`."""
-        base = "/".join(part for part in (root, module.replace(".", "/")) if part)
+        base = "/".join(
+            part for part in (root, module.replace(".", "/")) if part
+        )
         if not base:
             return None
         for suffix in MODULE_SUFFIXES:
@@ -267,7 +278,10 @@ class ImportClassifier:
             return False
         if self._resolve_module(root, top_level) is not None:
             return True
-        return "/".join(part for part in (root, top_level) if part) in self._directories
+        return (
+            "/".join(part for part in (root, top_level) if part)
+            in self._directories
+        )
 
     def _roots_for(self, source_path: str) -> tuple[str, ...]:
         """Return the source roots to try for a file, nearest root first.
@@ -287,7 +301,9 @@ class ImportClassifier:
         cached = self._roots_by_directory.get(directory)
         if cached is None:
             cached = tuple(
-                root for root in self._deepest_first if _contains(root, directory)
+                root
+                for root in self._deepest_first
+                if _contains(root, directory)
             ) + tuple(
                 root
                 for root in reversed(self._deepest_first)
@@ -297,7 +313,8 @@ class ImportClassifier:
         return cached
 
 
-def classify_imports(files: Iterable[AnalyzedFile]) -> tuple[AnalyzedFile, ...]:
+def classify_imports(
+        files: Iterable[AnalyzedFile]) -> tuple[AnalyzedFile, ...]:
     """Classify every import in a converted analysis against those files.
 
     This is the classifying stage in one call: the analyzed files are the only
@@ -305,7 +322,9 @@ def classify_imports(files: Iterable[AnalyzedFile]) -> tuple[AnalyzedFile, ...]:
     can point an internal import at.
     """
     analyzed = tuple(files)
-    return ImportClassifier(file.path for file in analyzed).classify_files(analyzed)
+    return ImportClassifier(file.path for file in analyzed).classify_files(
+        analyzed
+    )
 
 
 def _unresolved(imported: ImportRecord) -> ImportRecord:
@@ -336,7 +355,8 @@ def _infer_source_roots(
         directory
         for directory in directories
         if any(
-            f"{directory}/{marker}" in file_paths for marker in PACKAGE_MARKER_NAMES
+            f"{directory}/{marker}" in file_paths
+            for marker in PACKAGE_MARKER_NAMES
         )
     }
     roots = {""} | {
@@ -381,7 +401,8 @@ def _depth(directory: str) -> int:
 
 
 def _is_package_file(path: str) -> bool:
-    """Return whether a resolved path is a package rather than a plain module."""
+    """Return whether a resolved path is a package rather than a plain
+    module."""
     return path.rpartition("/")[2] in PACKAGE_MARKER_NAMES
 
 

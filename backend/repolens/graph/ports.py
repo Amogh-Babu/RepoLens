@@ -36,5 +36,7 @@ class GraphStore(Protocol):
     def get_file(self, analysis_id: str, path: str) -> FileDetail:
         """Return detail panel data for one file in an analysis."""
 
-    def get_search_documents(self, analysis_id: str) -> Iterable[SearchDocument]:
+    def get_search_documents(
+        self, analysis_id: str
+    ) -> Iterable[SearchDocument]:
         """Return searchable documents for SearchService."""

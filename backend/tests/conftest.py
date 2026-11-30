@@ -19,18 +19,25 @@ collect_ignore = ["fixtures"]
 class InMemorySearchIndex:
     """A `SearchIndex` backed by a dict, so tests need no graph store."""
 
-    def __init__(self, documents_by_analysis: dict[str, list[SearchDocument]]) -> None:
+    def __init__(
+        self, documents_by_analysis: dict[str, list[SearchDocument]]
+    ) -> None:
         self._documents_by_analysis = documents_by_analysis
 
     def get_search_documents(self, analysis_id: str) -> list[SearchDocument]:
+        """Perform get search documents operations."""
         return self._documents_by_analysis.get(analysis_id, [])
 
 
 @pytest.fixture
 def make_search_service() -> Callable[..., SearchService]:
-    """Build a `SearchService` whose only analysis, "analysis-1", holds `documents`."""
+    """Build a `SearchService` whose only analysis, "analysis-1", holds
+    `documents`."""
 
     def build(*documents: SearchDocument) -> SearchService:
-        return SearchService(InMemorySearchIndex({"analysis-1": list(documents)}))
+        """Perform build operations."""
+        return SearchService(
+            InMemorySearchIndex({"analysis-1": list(documents)})
+        )
 
     return build

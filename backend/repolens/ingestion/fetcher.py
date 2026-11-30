@@ -17,7 +17,10 @@ from repolens.ingestion.errors import (
 )
 from repolens.ingestion.models import ArchiveLimits
 from repolens.ingestion.ports import UrlOpener
-from repolens.ingestion.urls import ALLOWED_ARCHIVE_HOSTS, is_allowed_archive_url
+from repolens.ingestion.urls import (
+    ALLOWED_ARCHIVE_HOSTS,
+    is_allowed_archive_url,
+)
 
 
 _DOWNLOAD_CHUNK_BYTES = 64 * 1024
@@ -54,6 +57,7 @@ def _default_url_opener() -> UrlOpener:
     opener = urllib.request.build_opener(AllowlistedRedirectHandler())
 
     def open_url(url: str, timeout: float) -> Any:
+        """Perform open url operations."""
         request = urllib.request.Request(
             url,
             method="GET",
@@ -120,14 +124,18 @@ class HttpsArchiveFetcher:
             ) from error
         except urllib.error.URLError as error:
             raise ArchiveDownloadError(
-                message=f"The archive could not be downloaded: {error.reason}.",
+                message=(
+                    f"The archive could not be downloaded: {error.reason}."
+                ),
                 hint=_RETRY_HINT,
             ) from error
 
     def _check_content_length(self, response: object) -> None:
         """Reject an archive whose declared length is over the cap."""
         headers = getattr(response, "headers", None)
-        raw_length = headers.get("Content-Length") if headers is not None else None
+        raw_length = (
+            headers.get("Content-Length") if headers is not None else None
+        )
         if raw_length is None:
             return
         try:
@@ -156,7 +164,8 @@ class HttpsArchiveFetcher:
                     sink.write(chunk)
         except (urllib.error.URLError, OSError) as error:
             raise ArchiveDownloadError(
-                message=f"The archive download failed: {error}.", hint=_RETRY_HINT
+                message=f"The archive download failed: {error}.",
+                hint=_RETRY_HINT,
             ) from error
         return written_bytes
 
@@ -174,7 +183,8 @@ def _download_error_for_status(status: int) -> ArchiveDownloadError:
     if status == 404:
         return ArchiveDownloadError(
             message="The repository or commit was not found on GitHub.",
-            hint="Check that the repository is public and the commit SHA exists.",
+            hint="Check that the repository is public and the commit SHA "
+                 "exists.",
             status_code=404,
         )
     if status in (403, 429):

@@ -16,10 +16,9 @@ from repolens.ingestion.errors import (
 )
 from repolens.ingestion.models import RepoCoordinate
 
-
 ALLOWED_REPO_HOSTS = ("github.com", "www.github.com")
 CANONICAL_REPO_HOST = "github.com"
-ALLOWED_ARCHIVE_HOSTS = ("codeload.github.com",)
+ALLOWED_ARCHIVE_HOSTS = ("codeload.github.com", )
 ARCHIVE_HOST = "codeload.github.com"
 ARCHIVE_FORMAT = "zip"
 
@@ -45,15 +44,13 @@ def parse_repo_url(raw_url: str) -> RepoCoordinate:
     """
     trimmed = raw_url.strip()
     if not trimmed:
-        raise InvalidRepoUrlError(
-            message="Enter a GitHub repository URL.", hint=_URL_HINT
-        )
+        raise InvalidRepoUrlError(message="Enter a GitHub repository URL.",
+                                  hint=_URL_HINT)
 
     parts = urlsplit(trimmed)
     if parts.scheme.lower() != "https":
         raise InvalidRepoUrlError(
-            message="Repository URLs must start with https://.", hint=_URL_HINT
-        )
+            message="Repository URLs must start with https://.", hint=_URL_HINT)
     if parts.query or parts.fragment:
         raise InvalidRepoUrlError(
             message="Repository URLs must not include a query or fragment.",
@@ -68,19 +65,16 @@ def parse_repo_url(raw_url: str) -> RepoCoordinate:
     try:
         port = parts.port
     except ValueError:
-        raise InvalidRepoUrlError(
-            message="This is not a valid repository URL.", hint=_URL_HINT
-        ) from None
+        raise InvalidRepoUrlError(message="This is not a valid repository URL.",
+                                  hint=_URL_HINT) from None
     if port is not None:
         raise InvalidRepoUrlError(
-            message="Repository URLs must not include a port.", hint=_URL_HINT
-        )
+            message="Repository URLs must not include a port.", hint=_URL_HINT)
 
     host = (parts.hostname or "").lower()
     if not host:
-        raise InvalidRepoUrlError(
-            message="This is not a valid repository URL.", hint=_URL_HINT
-        )
+        raise InvalidRepoUrlError(message="This is not a valid repository URL.",
+                                  hint=_URL_HINT)
     if host not in ALLOWED_REPO_HOSTS:
         raise UnsupportedHostError(host)
 
@@ -92,7 +86,7 @@ def _split_repo_path(path: str) -> tuple[str, str]:
     """Split a URL path into exactly one owner and one repository name."""
     trimmed_path = path.rstrip("/")
     if trimmed_path.endswith(".git"):
-        trimmed_path = trimmed_path[: -len(".git")]
+        trimmed_path = trimmed_path[:-len(".git")]
 
     segments = [segment for segment in trimmed_path.split("/") if segment]
     if len(segments) != 2:
@@ -147,10 +141,8 @@ def build_archive_url(coordinate: RepoCoordinate, sha: str) -> str:
       InvalidCommitShaError: The SHA is not a full 40-character hex SHA.
     """
     normalized_sha = normalize_commit_sha(sha)
-    return (
-        f"https://{ARCHIVE_HOST}/{coordinate.owner}/{coordinate.name}"
-        f"/{ARCHIVE_FORMAT}/{normalized_sha}"
-    )
+    return (f"https://{ARCHIVE_HOST}/{coordinate.owner}/{coordinate.name}"
+            f"/{ARCHIVE_FORMAT}/{normalized_sha}")
 
 
 def is_allowed_archive_url(url: str) -> bool:

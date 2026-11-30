@@ -16,7 +16,15 @@ import pytest
 from repolens.api.app import create_app
 from repolens.analysis import AnalysisService
 from repolens.graph import SqliteGraphStore
-from repolens.ingestion import ArchiveDownloadError, ArchiveLimits, RateLimitedError, RefNotFoundError, RepoNotFoundError, Snapshot, SourceFileFilter
+from repolens.ingestion import (
+    ArchiveDownloadError,
+    ArchiveLimits,
+    RateLimitedError,
+    RefNotFoundError,
+    RepoNotFoundError,
+    Snapshot,
+    SourceFileFilter,
+)
 from repolens.pipeline import PipelineAnalysisRunner
 
 from analysis_fixture import FIXTURE_ROOT
@@ -34,6 +42,7 @@ class FakeResolver:
         self.calls: list[tuple[str, str | None]] = []
 
     def resolve(self, repo_url: str, ref: str | None = None) -> str:
+        """Perform resolve operations."""
         self.calls.append((repo_url, ref))
         if self.error is not None:
             raise self.error
@@ -43,12 +52,17 @@ class FakeResolver:
 class FakeSource:
     """Copies a local directory as the snapshot, or raises `error`."""
 
-    def __init__(self, root: Path = FIXTURE_ROOT, error: Exception | None = None):
+    def __init__(
+        self, root: Path = FIXTURE_ROOT, error: Exception | None = None
+    ):
         self.root = root
         self.error = error
         self.destinations: list[Path] = []
 
-    def fetch_snapshot(self, repo_url: str, sha: str, destination: Path) -> Snapshot:
+    def fetch_snapshot(
+        self, repo_url: str, sha: str, destination: Path
+    ) -> Snapshot:
+        """Perform fetch snapshot operations."""
         self.destinations.append(destination)
         if self.error is not None:
             raise self.error
@@ -60,7 +74,9 @@ class FakeSource:
                 if path.is_file()
             )
         )
-        return Snapshot(repo=repo_url, sha=sha, root=str(destination), files=files)
+        return Snapshot(
+            repo=repo_url, sha=sha, root=str(destination), files=files
+        )
 
 
 class FakeClock:
@@ -70,6 +86,7 @@ class FakeClock:
         self.now = now
 
     def time(self) -> float:
+        """Perform time operations."""
         return self.now
 
 
@@ -81,6 +98,7 @@ class ManualExecutor(Executor):
         self.pending: list[Callable[[], Any]] = []
 
     def submit(self, fn, /, *args, **kwargs) -> Future:
+        """Perform submit operations."""
         future: Future = Future()
         self.pending.append(lambda: future.set_result(fn(*args, **kwargs)))
         if self.run_immediately:
@@ -88,6 +106,7 @@ class ManualExecutor(Executor):
         return future
 
     def run_pending(self) -> None:
+        """Perform run pending operations."""
         while self.pending:
             self.pending.pop(0)()
 
@@ -109,7 +128,9 @@ def _client(
     return TestClient(create_app(SqliteGraphStore(), runner=runner))
 
 
-def test_analyzes_a_repository_into_graph_files_and_search(tmp_path: Path) -> None:
+def test_analyzes_a_repository_into_graph_files_and_search(
+    tmp_path: Path,
+) -> None:
     client = _client(tmp_path)
 
     started = client.post("/analyses", json={"url": REPO_URL})
@@ -133,7 +154,9 @@ def test_analyzes_a_repository_into_graph_files_and_search(tmp_path: Path) -> No
         "app/config.py",
         "app/services/billing.py",
     }
-    assert {"source": "app/main.py", "target": "app/config.py"} in graph["edges"]
+    assert {"source": "app/main.py", "target": "app/config.py"} in graph[
+        "edges"
+    ]
     assert {
         "source": "app/services/billing.py",
         "target": "app/config.py",
@@ -143,7 +166,9 @@ def test_analyzes_a_repository_into_graph_files_and_search(tmp_path: Path) -> No
     assert "app/main.py" in detail["importedBy"]
     assert detail["sourceUrl"] == f"{REPO_URL}/blob/{SHA}/app/config.py"
 
-    search = client.get(f"/analyses/{analysis_id}/search", params={"q": "billing"})
+    search = client.get(
+        f"/analyses/{analysis_id}/search", params={"q": "billing"}
+    )
     assert search.status_code == 200
     results = search.json()["results"]
     # The strongest match is the billing module itself. Results are listed in
@@ -177,10 +202,13 @@ def test_reports_progress_while_queued(tmp_path: Path) -> None:
     assert queued["ref"] == "main"
 
     executor.run_pending()
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    )
 
 
-def test_reuses_a_completed_analysis_of_the_same_commit(tmp_path: Path) -> None:
+def test_reuses_a_completed_analysis_of_the_same_commit(
+        tmp_path: Path) -> None:
     source = FakeSource()
     client = _client(tmp_path, source=source)
 
@@ -193,7 +221,10 @@ def test_reuses_a_completed_analysis_of_the_same_commit(tmp_path: Path) -> None:
         "status": "completed",
     }
     assert len(source.destinations) == 1
-    assert client.get(f"/analyses/{first['analysisId']}").json()["fromCache"] is True
+    assert (
+        client.get(f"/analyses/{first['analysisId']}").json()["fromCache"]
+        is True
+    )
 
 
 def test_reanalyzes_and_deletes_the_cached_analysis_after_24_hours(
@@ -204,7 +235,9 @@ def test_reanalyzes_and_deletes_the_cached_analysis_after_24_hours(
     source = FakeSource()
     client = _client(tmp_path, source=source)
 
-    first_id = client.post("/analyses", json={"url": REPO_URL}).json()["analysisId"]
+    first_id = client.post("/analyses", json={"url": REPO_URL}).json()[
+        "analysisId"
+    ]
 
     clock.now += 24 * 60 * 60 - 1
     reused = client.post("/analyses", json={"url": REPO_URL}).json()
@@ -216,14 +249,19 @@ def test_reanalyzes_and_deletes_the_cached_analysis_after_24_hours(
 
     assert second["analysisId"] != first_id
     assert len(source.destinations) == 2
-    assert client.get(f"/analyses/{first_id}").json()["code"] == "ANALYSIS_NOT_FOUND"
+    assert (
+        client.get(f"/analyses/{first_id}").json()["code"]
+        == "ANALYSIS_NOT_FOUND"
+    )
     analysis = client.get(f"/analyses/{second['analysisId']}").json()
     assert analysis["status"] == "completed"
     assert analysis["fromCache"] is False
 
 
 def test_resolver_errors_are_returned_by_post(tmp_path: Path) -> None:
-    client = _client(tmp_path, resolver=FakeResolver(error=RefNotFoundError("nope")))
+    client = _client(
+        tmp_path, resolver=FakeResolver(error=RefNotFoundError("nope"))
+    )
 
     response = client.post("/analyses", json={"url": REPO_URL, "ref": "nope"})
 
@@ -314,6 +352,7 @@ class BrokenEmbedder:
     model_id = "broken"
 
     def embed(self, texts: Any) -> list[tuple[float, ...]]:
+        """Perform embed operations."""
         raise OSError("could not download the embedding model")
 
 
@@ -334,8 +373,12 @@ def test_falls_back_to_keyword_search_when_indexing_fails(
         "analysisId"
     ]
 
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
-    search = client.get(f"/analyses/{analysis_id}/search", params={"q": "billing"})
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    )
+    search = client.get(
+        f"/analyses/{analysis_id}/search", params={"q": "billing"}
+    )
     assert search.status_code == 200
     assert "app/services/billing.py" in {
         result["path"] for result in search.json()["results"]
@@ -375,7 +418,10 @@ def test_concurrent_post_analyses_share_one_in_flight_analysis(
 
     executor.run_pending()
     assert len(source.destinations) == 1
-    assert client.get(f"/analyses/{first['analysisId']}").json()["status"] == "completed"
+    assert (
+        client.get(f"/analyses/{first['analysisId']}").json()["status"]
+        == "completed"
+    )
 
 
 def test_shared_in_flight_analysis_only_cancels_when_all_waiters_cancel(
@@ -390,13 +436,16 @@ def test_shared_in_flight_analysis_only_cancels_when_all_waiters_cancel(
     analysis_id = first["analysisId"]
     assert second["analysisId"] == analysis_id
 
-    # First user cancels: second user is still waiting, so the job stays queued.
+    # First user cancels: second user is still waiting, so the job stays
+    # queued.
     assert client.delete(f"/analyses/{analysis_id}").status_code == 204
     assert client.get(f"/analyses/{analysis_id}").json()["status"] == "queued"
 
     # Second user also cancels: count hits 0, so the job is cancelled.
     assert client.delete(f"/analyses/{analysis_id}").status_code == 204
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "cancelled"
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "cancelled"
+    )
     executor.run_pending()
     assert source.destinations == []
 
@@ -416,7 +465,9 @@ def test_shared_in_flight_analysis_completes_when_one_of_two_waiters_cancels(
     executor.run_pending()
 
     assert len(source.destinations) == 1
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    )
 
 
 def test_private_repository_is_reported_as_not_found(
@@ -424,9 +475,7 @@ def test_private_repository_is_reported_as_not_found(
 ) -> None:
     client = _client(
         tmp_path,
-        resolver=FakeResolver(
-            error=RepoNotFoundError("octocat/private-repo")
-        ),
+        resolver=FakeResolver(error=RepoNotFoundError("octocat/private-repo")),
     )
 
     response = client.post("/analyses", json={"url": REPO_URL})
@@ -465,9 +514,8 @@ def test_oversized_repository_fails_analysis(
 
     analysis_service = AnalysisService(
         file_filter=SourceFileFilter(
-            ArchiveLimits(max_analyzable_file_count=2)
-        )
-    )
+            ArchiveLimits(
+                max_analyzable_file_count=2)))
 
     client = _client(
         tmp_path,
@@ -480,9 +528,7 @@ def test_oversized_repository_fails_analysis(
         json={"url": REPO_URL},
     ).json()["analysisId"]
 
-    analysis = client.get(
-        f"/analyses/{analysis_id}"
-    ).json()
+    analysis = client.get(f"/analyses/{analysis_id}").json()
 
     assert analysis["status"] == "failed"
     assert analysis["error"]["code"] == "REPOSITORY_TOO_LARGE"

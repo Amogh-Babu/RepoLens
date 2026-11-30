@@ -75,20 +75,25 @@ class AnalysisService:
         return self.analyzer_for(path) is not None
 
     def analyze_source(self, path: str, source: str) -> ParsedFile:
-        """Analyze in-memory `source` attributed to the repository path `path`."""
+        """Analyze in-memory `source` attributed to the repository path
+        `path`."""
         analyzer = self.analyzer_for(path)
         if analyzer is None:
             raise UnsupportedFileError(path)
         return analyzer.analyze(path, source)
 
-    def analyze_file(self, file_path: Path, repo_path: str | None = None) -> ParsedFile:
+    def analyze_file(
+        self, file_path: Path, repo_path: str | None = None
+    ) -> ParsedFile:
         """Analyze one file on disk, reported under `repo_path` if given.
 
         A file that cannot be decoded as UTF-8 or read at all is reported as an
         unparsed file rather than raising, so one unreadable file cannot fail
         the whole analysis.
         """
-        path = repo_path if repo_path is not None else Path(file_path).as_posix()
+        path = (
+            repo_path if repo_path is not None else Path(file_path).as_posix()
+        )
         analyzer = self.analyzer_for(path)
         if analyzer is None:
             raise UnsupportedFileError(path)
@@ -107,7 +112,9 @@ class AnalysisService:
                 path=path,
                 language=analyzer.language,
                 parsed=False,
-                error=ParseError(message=f"File could not be read: {error.strerror}"),
+                error=ParseError(
+                    message=f"File could not be read: {error.strerror}"
+                ),
             )
 
         return analyzer.analyze(path, source)
@@ -134,7 +141,8 @@ class AnalysisService:
         """
         root_path = Path(root)
         if not root_path.is_dir():
-            raise NotADirectoryError(f"Not a repository directory: {root_path}")
+            raise NotADirectoryError(
+                f"Not a repository directory: {root_path}")
         analyzed: list[ParsedFile] = []
         skipped: list[str] = []
         analyzable_bytes = 0
@@ -144,7 +152,10 @@ class AnalysisService:
                 skipped.append(repo_path)
                 continue
             size_bytes = _file_size(file_path)
-            if self._file_filter.exclusion_for(repo_path, size_bytes) is not None:
+            if (
+                self._file_filter.exclusion_for(repo_path, size_bytes)
+                is not None
+            ):
                 skipped.append(repo_path)
                 continue
             analyzable_bytes += size_bytes or 0
@@ -162,7 +173,9 @@ class AnalysisService:
         )
 
 
-def _walk_files(root: Path, file_filter: FileFilter) -> Iterator[tuple[Path, str]]:
+def _walk_files(
+    root: Path, file_filter: FileFilter
+) -> Iterator[tuple[Path, str]]:
     """Yield each regular file under `root` as (full path, relative POSIX path).
 
     Symlinks are not followed, so an analysis cannot escape the directory it

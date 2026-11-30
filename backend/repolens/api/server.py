@@ -56,6 +56,7 @@ class _FingerprintedFiles(StaticFiles):
     """Serve build assets with a long-lived cache header."""
 
     async def get_response(self, path, scope):  # type: ignore[override]
+        """Perform get response operations."""
         response = await super().get_response(path, scope)
         if response.status_code == 200:
             response.headers["Cache-Control"] = _IMMUTABLE
@@ -79,7 +80,9 @@ def create_server(
     server = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     server.mount(
         API_PREFIX,
-        create_app(store, runner, cors_origins=cors_origins, summaries=summaries),
+        create_app(
+            store, runner, cors_origins=cors_origins, summaries=summaries
+        ),
         name="api",
     )
 
@@ -90,11 +93,16 @@ def create_server(
     root = frontend_dir.resolve()
     assets = root / "assets"
     if assets.is_dir():
-        server.mount("/assets", _FingerprintedFiles(directory=assets), name="assets")
+        server.mount(
+            "/assets", _FingerprintedFiles(directory=assets), name="assets"
+        )
 
     @server.get("/{path:path}", include_in_schema=False)
     def frontend(path: str) -> FileResponse:
-        if path == API_PREFIX.strip("/") or path.startswith(API_PREFIX.strip("/") + "/"):
+        """Perform frontend operations."""
+        if path == API_PREFIX.strip("/") or path.startswith(
+            API_PREFIX.strip("/") + "/"
+        ):
             raise HTTPException(status_code=404)
         candidate = (root / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(root):

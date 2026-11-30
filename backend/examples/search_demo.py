@@ -4,7 +4,11 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from repolens.api.search import install_search_api
-from repolens.search import AnalysisUnavailableError, SearchDocument, SearchService
+from repolens.search import (
+    AnalysisUnavailableError,
+    SearchDocument,
+    SearchService,
+)
 
 
 _FIXTURE_ROOT = (
@@ -34,7 +38,10 @@ class MiniRepoSearchIndex:
             for record in data["documents"]
         )
 
-    def get_search_documents(self, analysis_id: str) -> tuple[SearchDocument, ...]:
+    def get_search_documents(
+        self, analysis_id: str
+    ) -> tuple[SearchDocument, ...]:
+        """Perform get search documents operations."""
         if analysis_id != self.analysis_id:
             raise AnalysisUnavailableError(analysis_id)
         return self._documents

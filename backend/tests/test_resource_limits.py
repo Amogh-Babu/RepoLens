@@ -19,10 +19,19 @@ from repolens.graph.models import AnalyzedFile, CommentRecord, SymbolRecord
 from repolens.graph.store import IndexingCancelled, _search_document
 from repolens.pipeline import PipelineAnalysisRunner
 from repolens.pipeline.runner import DEFAULT_MAX_CONCURRENT_ANALYSES
-from repolens.resources import ResourceConfigError, ResourceLimits, create_embedder
+from repolens.resources import (
+    ResourceConfigError,
+    ResourceLimits,
+    create_embedder,
+)
 from repolens.search.embedding import FastEmbedEmbedder, HashEmbedder
 
-from test_pipeline_runner import REPO_URL, FakeResolver, FakeSource, ManualExecutor
+from test_pipeline_runner import (
+    REPO_URL,
+    FakeResolver,
+    FakeSource,
+    ManualExecutor,
+)
 
 
 class RecordingEmbedder:
@@ -35,9 +44,11 @@ class RecordingEmbedder:
 
     @property
     def model_id(self) -> str:
+        """Perform model id operations."""
         return "recording"
 
     def embed(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
+        """Perform embed operations."""
         self.calls.append(len(texts))
         return self._hash.embed(texts)
 
@@ -48,7 +59,9 @@ def _files(count: int) -> tuple[AnalyzedFile, ...]:
         AnalyzedFile(
             path=f"pkg/module_{index}.py",
             parsed=True,
-            symbols=(SymbolRecord(name=f"handler_{index}", kind="function", line=1),),
+            symbols=(
+                SymbolRecord(name=f"handler_{index}", kind="function", line=1),
+            ),
         )
         for index in range(count)
     )
@@ -119,10 +132,13 @@ def test_embedder_gets_the_thread_and_batch_limits(monkeypatch) -> None:
     created: dict[str, object] = {}
 
     class FakeTextEmbedding:
+        """Represent FakeTextEmbedding."""
+
         def __init__(self, **kwargs: object) -> None:
             created.update(kwargs)
 
         def embed(self, texts, batch_size):
+            """Perform embed operations."""
             created["batch_size"] = batch_size
             return [(1.0, 0.0) for _ in texts]
 
@@ -148,7 +164,10 @@ def test_model_calls_run_one_at_a_time() -> None:
     lock = threading.Lock()
 
     class SlowModel:
+        """Represent SlowModel."""
+
         def embed(self, texts, batch_size):
+            """Perform embed operations."""
             nonlocal running, most
             with lock:
                 running += 1
@@ -160,7 +179,12 @@ def test_model_calls_run_one_at_a_time() -> None:
 
     embedder = FastEmbedEmbedder()
     embedder._model = SlowModel()
-    threads = [threading.Thread(target=embedder.embed, args=(["x"],)) for _ in range(4)]
+    threads = [
+        threading.Thread(
+            target=embedder.embed,
+            args=(
+                ["x"],
+            )) for _ in range(4)]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -169,7 +193,8 @@ def test_model_calls_run_one_at_a_time() -> None:
     assert most == 1
 
 
-def test_server_applies_the_limits_from_its_environment(tmp_path: Path) -> None:
+def test_server_applies_the_limits_from_its_environment(
+        tmp_path: Path) -> None:
     server = create_server_from_environment(
         {
             "REPOLENS_DB_PATH": str(tmp_path / "repolens.db"),
@@ -177,7 +202,9 @@ def test_server_applies_the_limits_from_its_environment(tmp_path: Path) -> None:
             "REPOLENS_MAX_EMBEDDING_CHUNKS": "7",
         },
         runner=PipelineAnalysisRunner(
-            resolver=FakeResolver(), source=FakeSource(), executor=ManualExecutor()
+            resolver=FakeResolver(),
+            source=FakeSource(),
+            executor=ManualExecutor(),
         ),
     )
 
@@ -208,22 +235,31 @@ def test_vectors_are_packed_float32_in_chunk_order() -> None:
 
     index = store.build_semantic_index(files)
 
-    assert [record.path for record in index.records] == [file.path for file in files]
+    assert [record.path for record in index.records] == [
+        file.path for file in files
+    ]
     for record in index.records:
         assert isinstance(record.vector, bytes)
         assert len(record.vector) == 16 * 4
         expected = HashEmbedder(dimensions=16).embed([record.text])[0]
-        assert struct.unpack("<16f", record.vector) == pytest.approx(expected, abs=1e-6)
+        assert struct.unpack("<16f", record.vector) == pytest.approx(
+            expected, abs=1e-6
+        )
 
 
 def test_search_document_keeps_every_field_main_indexed() -> None:
-    """Indexing hands the chunker the same document main built, prose included."""
+    """Indexing hands the chunker the same document main built, prose
+    included."""
     file = AnalyzedFile(
         path="pkg/config.py",
         symbols=(SymbolRecord(name="load_config", kind="function", line=3),),
         comments=(
-            CommentRecord(line=1, text="Reads settings from disk.", kind="comment"),
-            CommentRecord(line=4, text="Parse the YAML file.", kind="docstring"),
+            CommentRecord(
+                line=1, text="Reads settings from disk.", kind="comment"
+            ),
+            CommentRecord(
+                line=4, text="Parse the YAML file.", kind="docstring"
+            ),
         ),
     )
 
@@ -256,7 +292,9 @@ def test_budget_counts_chunks_not_files() -> None:
 
 
 def test_without_an_embedder_indexing_is_disabled() -> None:
-    assert SqliteGraphStore().build_semantic_index(_files(2)).status == "disabled"
+    assert (
+        SqliteGraphStore().build_semantic_index(_files(2)).status == "disabled"
+    )
 
 
 def test_nothing_to_embed_is_empty() -> None:
@@ -267,7 +305,10 @@ def test_nothing_to_embed_is_empty() -> None:
 
 def test_a_failing_model_falls_back_without_vectors() -> None:
     class FailingEmbedder(RecordingEmbedder):
+        """Represent FailingEmbedder."""
+
         def embed(self, texts):
+            """Perform embed operations."""
             super().embed(texts)
             if len(self.calls) == 2:
                 raise RuntimeError("out of memory")
@@ -287,7 +328,9 @@ def test_stops_between_batches_once_cancelled() -> None:
     checks = iter([True, True, False])
 
     with pytest.raises(IndexingCancelled):
-        store.build_semantic_index(_files(10), should_continue=lambda: next(checks))
+        store.build_semantic_index(
+            _files(10), should_continue=lambda: next(checks)
+        )
 
     assert embedder.calls == [2, 2]
 
@@ -298,8 +341,13 @@ def test_indexing_does_not_hold_the_store_lock() -> None:
     answered: list[bool] = []
 
     class ProbingEmbedder(RecordingEmbedder):
+        """Represent ProbingEmbedder."""
+
         def embed(self, texts):
+            """Perform embed operations."""
+
             def probe() -> None:
+                """Perform probe operations."""
                 acquired = store_holder[0]._lock.acquire(timeout=1)
                 if acquired:
                     store_holder[0]._lock.release()
@@ -321,7 +369,9 @@ def test_indexing_does_not_hold_the_store_lock() -> None:
 # --- the pipeline and the API -----------------------------------------------
 
 
-def _pipeline_client(store: SqliteGraphStore, tmp_path: Path, executor=None) -> TestClient:
+def _pipeline_client(
+    store: SqliteGraphStore, tmp_path: Path, executor=None
+) -> TestClient:
     runner = PipelineAnalysisRunner(
         resolver=FakeResolver(),
         source=FakeSource(),
@@ -332,41 +382,60 @@ def _pipeline_client(store: SqliteGraphStore, tmp_path: Path, executor=None) -> 
 
 
 def test_completed_analysis_reports_its_semantic_index(tmp_path: Path) -> None:
-    client = _pipeline_client(SqliteGraphStore(embedder=RecordingEmbedder()), tmp_path)
+    client = _pipeline_client(
+        SqliteGraphStore(embedder=RecordingEmbedder()), tmp_path
+    )
 
-    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()["analysisId"]
+    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()[
+        "analysisId"
+    ]
     body = client.get(f"/analyses/{analysis_id}").json()
-    search = client.get(f"/analyses/{analysis_id}/search", params={"q": "billing"})
+    search = client.get(
+        f"/analyses/{analysis_id}/search", params={"q": "billing"}
+    )
 
     assert body["semanticSearch"]["status"] == "complete"
     assert body["semanticSearch"]["chunks"] > 0
     assert search.json()["semanticStatus"] == "complete"
 
 
-def test_over_budget_analysis_keeps_keyword_search_and_says_why(tmp_path: Path) -> None:
+def test_over_budget_analysis_keeps_keyword_search_and_says_why(
+    tmp_path: Path,
+) -> None:
     embedder = RecordingEmbedder()
     store = SqliteGraphStore(embedder=embedder, max_embedding_chunks=1)
     client = _pipeline_client(store, tmp_path)
 
-    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()["analysisId"]
+    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()[
+        "analysisId"
+    ]
     body = client.get(f"/analyses/{analysis_id}").json()
-    search = client.get(f"/analyses/{analysis_id}/search", params={"q": "billing"})
+    search = client.get(
+        f"/analyses/{analysis_id}/search", params={"q": "billing"}
+    )
 
     assert body["status"] == "completed"
     assert body["semanticSearch"]["status"] == "over_budget"
     assert search.status_code == 200
     assert search.json()["semanticStatus"] == "over_budget"
-    assert "app/services/billing.py" in {r["path"] for r in search.json()["results"]}
+    assert "app/services/billing.py" in {
+        r["path"] for r in search.json()["results"]
+    }
     # Neither indexing nor the query used the model.
     assert embedder.calls == []
     assert client.get(f"/analyses/{analysis_id}/graph").status_code == 200
 
 
-def test_disabled_embeddings_report_keyword_only_search(tmp_path: Path) -> None:
+def test_disabled_embeddings_report_keyword_only_search(
+        tmp_path: Path) -> None:
     client = _pipeline_client(SqliteGraphStore(), tmp_path)
 
-    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()["analysisId"]
-    search = client.get(f"/analyses/{analysis_id}/search", params={"q": "billing"})
+    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()[
+        "analysisId"
+    ]
+    search = client.get(
+        f"/analyses/{analysis_id}/search", params={"q": "billing"}
+    )
 
     assert client.get(f"/analyses/{analysis_id}").json()["semanticSearch"] == {
         "status": "disabled",
@@ -381,7 +450,10 @@ def test_cancelling_during_indexing_saves_nothing(tmp_path: Path) -> None:
     cancel_after_first_batch: list[str] = []
 
     class CancellingEmbedder(RecordingEmbedder):
+        """Represent CancellingEmbedder."""
+
         def embed(self, texts):
+            """Perform embed operations."""
             if not self.calls:
                 store_holder[0].cancel_analysis(cancel_after_first_batch[0])
             return super().embed(texts)
@@ -392,19 +464,26 @@ def test_cancelling_during_indexing_saves_nothing(tmp_path: Path) -> None:
     executor = ManualExecutor(run_immediately=False)
     client = _pipeline_client(store, tmp_path, executor=executor)
 
-    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()["analysisId"]
+    analysis_id = client.post("/analyses", json={"url": REPO_URL}).json()[
+        "analysisId"
+    ]
     cancel_after_first_batch.append(analysis_id)
     executor.run_pending()
 
     assert embedder.calls == [1]
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "cancelled"
-    rows = store._conn.execute("SELECT COUNT(*) FROM embeddings;").fetchone()[0]
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "cancelled"
+    )
+    rows = store._conn.execute(
+        "SELECT COUNT(*) FROM embeddings;").fetchone()[0]
     files = store._conn.execute("SELECT COUNT(*) FROM files;").fetchone()[0]
     assert (rows, files) == (0, 0)
 
 
 def test_default_runner_runs_one_analysis_at_a_time() -> None:
-    runner = PipelineAnalysisRunner(resolver=FakeResolver(), source=FakeSource())
+    runner = PipelineAnalysisRunner(
+        resolver=FakeResolver(), source=FakeSource()
+    )
 
     assert runner._executor._max_workers == 1  # type: ignore[attr-defined]
 
@@ -418,7 +497,8 @@ def test_runner_rejects_a_zero_concurrency_limit() -> None:
 
 
 def test_streaming_scores_match_the_full_vector_scores() -> None:
-    """`semantic_matches` ranks files the same as scoring every stored vector."""
+    """`semantic_matches` ranks files the same as scoring every
+        stored vector."""
     embedder = HashEmbedder(dimensions=64)
     store = SqliteGraphStore(embedder=embedder)
     from test_graph_store import _sample_analysis

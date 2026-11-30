@@ -4,6 +4,7 @@ from repolens.search.embedding import FastEmbedEmbedder, effective_cpu_count
 
 
 def reader(files: dict[str, str]):
+    """Perform reader operations."""
     return lambda path: files.get(path)
 
 
@@ -60,8 +61,30 @@ def test_effective_cpu_count_handles_unavailable_affinity(monkeypatch) -> None:
     assert effective_cpu_count(read_text=reader({}), host_count=8) == 8
 
 
-def test_fastembed_default_threads_are_bounded_by_effective_cpus(monkeypatch) -> None:
-    monkeypatch.setattr("repolens.search.embedding.effective_cpu_count", lambda: 1)
+def test_effective_cpu_count_handles_platform_affinity(monkeypatch) -> None:
+    monkeypatch.setattr(
+        os, "sched_getaffinity", lambda pid: {0, 1, 2}, raising=False
+    )
+    assert effective_cpu_count(read_text=reader({}), host_count=8) == 3
+
+    monkeypatch.delattr(os, "sched_getaffinity")
+    assert effective_cpu_count(read_text=reader({}), host_count=8) == 8
+
+
+def test_effective_cpu_count_handles_unavailable_affinity(monkeypatch) -> None:
+    def _unavailable(pid):
+        raise OSError("affinity unavailable")
+
+    monkeypatch.setattr(os, "sched_getaffinity", _unavailable, raising=False)
+    assert effective_cpu_count(read_text=reader({}), host_count=8) == 8
+
+
+def test_fastembed_default_threads_are_bounded_by_effective_cpus(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(
+        "repolens.search.embedding.effective_cpu_count", lambda: 1
+    )
 
     embedder = FastEmbedEmbedder()
 

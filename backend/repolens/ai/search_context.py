@@ -63,7 +63,8 @@ def build_search_context(
       QueryValidationError: The query is empty or too long.
       AnalysisUnavailableError / GraphStoreError: The analysis is unavailable.
     """
-    page = search_service.search(analysis_id, query, limit=limit, intent=intent)
+    page = search_service.search(
+        analysis_id, query, limit=limit, intent=intent)
     by_path = {document.path: document for document in documents}
     top_paths = [result.path for result in page.results]
 
@@ -75,7 +76,8 @@ def build_search_context(
                 other
                 for other in top_paths
                 if other != result.path
-                and result.path in by_path.get(other, SearchDocument(path=other)).depended_on_by
+                and result.path
+                in by_path.get(other, SearchDocument(path=other)).depended_on_by
             )
         )
         files.append(
@@ -96,7 +98,9 @@ def build_search_context(
         query_norm=normalize_query(query),
         intent=intent,
         files=tuple(files),
-        results_hash=hashlib.sha256("\n".join(top_paths).encode("utf-8")).hexdigest(),
+        results_hash=hashlib.sha256(
+            "\n".join(top_paths).encode("utf-8")
+        ).hexdigest(),
         total_results=page.total,
     )
     return _fit(context, max_input_chars)
@@ -117,7 +121,11 @@ def context_payload(context: SearchOverviewContext) -> dict[str, object]:
                 "symbols": list(item.symbols),
                 "docstring": item.docstring,
                 "importsOtherResults": list(item.imports_within),
-                **({"verifiedAiSummary": item.ai_summary} if item.ai_summary else {}),
+                **(
+                    {"verifiedAiSummary": item.ai_summary}
+                    if item.ai_summary
+                    else {}
+                ),
             }
             for item in context.files
         ],
@@ -128,7 +136,9 @@ def _size(context: SearchOverviewContext) -> int:
     return len(json.dumps(context_payload(context), ensure_ascii=True))
 
 
-def _fit(context: SearchOverviewContext, max_input_chars: int) -> SearchOverviewContext:
+def _fit(
+    context: SearchOverviewContext, max_input_chars: int
+) -> SearchOverviewContext:
     """Shrink the context until it fits: summaries, then symbols, then files.
 
     The `results_hash` is kept: it identifies the search, not how much of it
@@ -148,6 +158,9 @@ def _fit(context: SearchOverviewContext, max_input_chars: int) -> SearchOverview
         files = [replace(item, symbols=item.symbols[:keep]) for item in files]
         if _size(replace(context, files=tuple(files))) <= max_input_chars:
             return replace(context, files=tuple(files))
-    while len(files) > 1 and _size(replace(context, files=tuple(files))) > max_input_chars:
+    while (
+        len(files) > 1
+        and _size(replace(context, files=tuple(files))) > max_input_chars
+    ):
         files.pop()
     return replace(context, files=tuple(files))

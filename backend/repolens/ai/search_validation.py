@@ -19,14 +19,18 @@ _MAX_PROBLEMS = 12
 
 
 class SearchValidationResult:
-    """The outcome of validating one overview; `overview` is set only when ok."""
+    """The outcome of validating one overview; `overview` is set only
+    when ok."""
 
-    def __init__(self, overview: SearchOverview | None, problems: tuple[str, ...]) -> None:
+    def __init__(
+        self, overview: SearchOverview | None, problems: tuple[str, ...]
+    ) -> None:
         self.overview = overview
         self.problems = problems
 
     @property
     def ok(self) -> bool:
+        """Perform ok operations."""
         return self.overview is not None and not self.problems
 
 
@@ -43,12 +47,17 @@ def validate_search_overview(
         overview = SearchOverview.model_validate(payload)
     except ValidationError as error:
         problems = [
-            f"{'.'.join(str(part) for part in item.get('loc', ())) or 'answer'}: "
-            f"{item.get('msg', 'invalid value')}."
+            "{}: {}.".format(
+                '.'.join(str(part) for part in item.get('loc', ()) )
+                or 'answer',
+                item.get('msg', 'invalid value'),
+            )
             for item in error.errors()[:_MAX_PROBLEMS]
         ]
         return SearchValidationResult(
-            None, tuple(problems) or ("The answer did not match the required schema.",)
+            None,
+            tuple(problems)
+            or ("The answer did not match the required schema.",),
         )
 
     problems: list[str] = []
@@ -59,24 +68,34 @@ def validate_search_overview(
     return SearchValidationResult(overview, ())
 
 
-def _check_paths(overview: SearchOverview, context: SearchOverviewContext) -> list[str]:
+def _check_paths(
+    overview: SearchOverview, context: SearchOverviewContext
+) -> list[str]:
     allowed = set(context.paths)
     problems = []
     if overview.start_here.path not in allowed:
         problems.append(
-            f"startHere '{overview.start_here.path}' is not one of the listed results."
+            f"startHere '{overview.start_here.path}' is not one of the "
+            "listed results."
         )
     seen = {overview.start_here.path}
     for step in overview.read_next:
         if step.path not in allowed:
-            problems.append(f"readNext '{step.path}' is not one of the listed results.")
+            problems.append(
+                f"readNext '{step.path}' is not one of the listed results."
+            )
         elif step.path in seen:
-            problems.append(f"readNext lists '{step.path}' more than once or repeats startHere.")
+            problems.append(
+                f"readNext lists '{step.path}' more than once or repeats "
+                "startHere."
+            )
         seen.add(step.path)
     return problems
 
 
-def _check_code_names(overview: SearchOverview, context: SearchOverviewContext) -> list[str]:
+def _check_code_names(
+    overview: SearchOverview, context: SearchOverviewContext
+) -> list[str]:
     """Reject backticked names that appear nowhere in the results sent."""
     known = set(context.paths)
     for item in context.files:
@@ -85,7 +104,8 @@ def _check_code_names(overview: SearchOverview, context: SearchOverviewContext) 
     for name in known:
         words.update(IDENTIFIER.findall(name))
     for item in context.files:
-        # Names quoted in a docstring or a cached summary were shown to the model.
+        # Names quoted in a docstring or a cached summary were shown to the
+        # model.
         for text in (item.docstring, item.ai_summary or ""):
             words.update(IDENTIFIER.findall(text))
 
@@ -96,11 +116,14 @@ def _check_code_names(overview: SearchOverview, context: SearchOverviewContext) 
             name = match.group(1).strip()
             if name in known or name in reported:
                 continue
-            missing = [word for word in IDENTIFIER.findall(name) if word not in words]
+            missing = [
+                word for word in IDENTIFIER.findall(name) if word not in words
+            ]
             if missing:
                 reported.add(name)
                 problems.append(
-                    f"The overview mentions `{name}`, but '{missing[0]}' is not a listed "
+                    f"The overview mentions `{name}`, but '{missing[0]}' is "
+                    "not a listed "
                     "path or symbol of these results."
                 )
     return problems

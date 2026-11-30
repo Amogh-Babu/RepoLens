@@ -3,7 +3,13 @@ from typing import Literal
 
 
 MatchKind = Literal[
-    "filename", "symbol", "member", "reference", "docstring", "comment", "semantic"
+    "filename",
+    "symbol",
+    "member",
+    "reference",
+    "docstring",
+    "comment",
+    "semantic",
 ]
 SearchRole = Literal["prerequisite", "edit", "test"]
 
@@ -28,6 +34,8 @@ class SearchDocument:
 
 @dataclass(frozen=True)
 class MatchEvidence:
+    """Represent MatchEvidence."""
+
     kind: MatchKind
     value: str
     matched_terms: tuple[str, ...]
@@ -51,6 +59,8 @@ class RankedFile:
 
 @dataclass(frozen=True)
 class SearchPage:
+    """Represent SearchPage."""
+
     results: tuple[RankedFile, ...]
     total: int
     offset: int

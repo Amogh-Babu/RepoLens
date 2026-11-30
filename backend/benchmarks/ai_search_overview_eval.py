@@ -20,7 +20,8 @@ baseline a live model should beat, and it runs offline.
 Run it from `backend/`:
 
     python -m benchmarks.ai_search_overview_eval            # scripted baseline
-    python -m benchmarks.ai_search_overview_eval --live     # the configured model
+    python -m benchmarks.ai_search_overview_eval --live     # the configured\
+    model
 
 `--live` sends file names, symbol names and docstring lines of the fixture
 repositories to the configured provider and costs money. It needs
@@ -38,8 +39,15 @@ from repolens.ai import AiConfig, CodeSummaryService, SearchOverviewService
 from repolens.ai.errors import SummaryError
 from repolens.ai.models import ProviderResult, ProviderUsage
 from repolens.ai.search_models import SearchOverviewContext
-from repolens.ai.search_provider import OpenAISearchOverviewProvider, SearchOverviewProvider
-from repolens.analysis import AnalysisService, classify_imports, to_analyzed_files
+from repolens.ai.search_provider import (
+    OpenAISearchOverviewProvider,
+    SearchOverviewProvider,
+)
+from repolens.analysis import (
+    AnalysisService,
+    classify_imports,
+    to_analyzed_files,
+)
 from repolens.graph import AnalysisRecord, SqliteGraphStore
 from repolens.search.embedding import HashEmbedder
 
@@ -54,15 +62,24 @@ class ScriptedSearchProvider:
     """Answers with the reading list's own order; no network."""
 
     def overview(
-        self, context: SearchOverviewContext, repair_feedback: tuple[str, ...] = ()
+        self,
+        context: SearchOverviewContext,
+        repair_feedback: tuple[str, ...] = (),
     ) -> ProviderResult:
+        """Perform overview operations."""
         first, *rest = context.files
         return ProviderResult(
             payload={
-                "summary": f"The closest match for the query is `{first.path}`.",
-                "startHere": {"path": first.path, "reason": "It is ranked first."},
+                "summary": (
+                    f"The closest match for the query is `{first.path}`."
+                ),
+                "startHere": {
+                    "path": first.path,
+                    "reason": "It is ranked first.",
+                },
                 "readNext": [
-                    {"path": item.path, "reason": "It is ranked next."} for item in rest[:2]
+                    {"path": item.path, "reason": "It is ranked next."}
+                    for item in rest[:2]
                 ],
                 "uncertainties": [],
             },
@@ -74,8 +91,13 @@ class ScriptedSearchProvider:
 class NoFileSummaries:
     """A file summary provider for runs that must never summarize a file."""
 
-    def summarize(self, context: Any, repair_feedback: tuple[str, ...] = ()) -> ProviderResult:
-        raise AssertionError("The search overview eval does not summarize files.")
+    def summarize(
+        self, context: Any, repair_feedback: tuple[str, ...] = ()
+    ) -> ProviderResult:
+        """Perform summarize operations."""
+        raise AssertionError(
+            "The search overview eval does not summarize files."
+        )
 
 
 class CountingProvider:
@@ -88,8 +110,11 @@ class CountingProvider:
         self.output_tokens = 0
 
     def overview(
-        self, context: SearchOverviewContext, repair_feedback: tuple[str, ...] = ()
+        self,
+        context: SearchOverviewContext,
+        repair_feedback: tuple[str, ...] = (),
     ) -> ProviderResult:
+        """Perform overview operations."""
         self.calls += 1
         result = self.inner.overview(context, repair_feedback)
         self.input_tokens += result.usage.input_tokens or 0
@@ -99,6 +124,8 @@ class CountingProvider:
 
 @dataclass
 class QueryOutcome:
+    """Represent QueryOutcome."""
+
     repo: str
     query: str
     verified: bool = False
@@ -135,13 +162,20 @@ def run(config: AiConfig, make_provider: Any) -> list[QueryOutcome]:
     for index, repo in enumerate(repos):
         analysis_id = f"analysis-ovreval{index:05d}"
         store = _store(repo.root, analysis_id)
-        summaries = CodeSummaryService(store, config, provider=NoFileSummaries())
+        summaries = CodeSummaryService(
+            store, config, provider=NoFileSummaries()
+        )
         for case in repo.queries:
             provider = CountingProvider(make_provider())
-            service = SearchOverviewService(store, summaries, provider=provider)
-            outcome = QueryOutcome(repo=repo.id, query=case.query, relevant=case.relevant)
+            service = SearchOverviewService(
+                store, summaries, provider=provider)
+            outcome = QueryOutcome(
+                repo=repo.id, query=case.query, relevant=case.relevant
+            )
             try:
-                payload = service.generate_overview(analysis_id, case.query, None)
+                payload = service.generate_overview(
+                    analysis_id, case.query, None
+                )
             except SummaryError as error:
                 outcome.error = error.code
             else:
@@ -154,7 +188,8 @@ def run(config: AiConfig, make_provider: Any) -> list[QueryOutcome]:
                     outcome.start_relevant = outcome.start_here in case.relevant
                     outcome.next_total = len(overview["readNext"])
                     outcome.next_relevant = sum(
-                        step["path"] in case.relevant for step in overview["readNext"]
+                        step["path"] in case.relevant
+                        for step in overview["readNext"]
                     )
             outcome.repaired = provider.calls > 1
             outcome.input_tokens = provider.input_tokens
@@ -164,7 +199,10 @@ def run(config: AiConfig, make_provider: Any) -> list[QueryOutcome]:
 
 
 def _cost(config: AiConfig, input_tokens: int, output_tokens: int) -> str:
-    if config.input_cost_per_million is None or config.output_cost_per_million is None:
+    if (
+        config.input_cost_per_million is None
+        or config.output_cost_per_million is None
+    ):
         return "n/a (set REPOLENS_AI_*_COST_PER_MILLION)"
     usd = (
         input_tokens * config.input_cost_per_million
@@ -174,17 +212,22 @@ def _cost(config: AiConfig, input_tokens: int, output_tokens: int) -> str:
 
 
 def report(outcomes: list[QueryOutcome], config: AiConfig, label: str) -> str:
+    """Perform report operations."""
     rows = [
         f"AI search overviews: {label}",
         "",
-        "| repository | query | verified | repaired | start here | relevant? | read next relevant |",
+        "| repository | query | verified | repaired | start here | relevant? "
+        "| read next relevant |",
         "| --- | --- | :-: | :-: | --- | :-: | :-: |",
     ]
     for item in outcomes:
         rows.append(
-            f"| `{item.repo}` | {item.query} | {'yes' if item.verified else item.error} | "
-            f"{'yes' if item.repaired else 'no'} | `{item.start_here or '-'}` | "
-            f"{'yes' if item.start_relevant else 'no'} | {item.next_relevant}/{item.next_total} |"
+            f"| `{item.repo}` | {item.query} | "
+            f"{'yes' if item.verified else item.error} | "
+            f"{'yes' if item.repaired else 'no'} | "
+            f"`{item.start_here or '-'}` | "
+            f"{'yes' if item.start_relevant else 'no'} | "
+            f"{item.next_relevant}/{item.next_total} |"
         )
     total = len(outcomes)
     verified = sum(item.verified for item in outcomes)
@@ -193,37 +236,59 @@ def report(outcomes: list[QueryOutcome], config: AiConfig, label: str) -> str:
     output_tokens = sum(item.output_tokens for item in outcomes)
     no_results = sum(item.error == "noResults" for item in outcomes)
     answered = total - no_results
+    cost = _cost(config, input_tokens, output_tokens)
     rows += [
         "",
-        f"Searches with results: {answered}/{total} (no overview is offered without results).",
-        f"Verified: {verified}/{answered}. Repaired: {sum(item.repaired for item in outcomes)}.",
+        (
+            f"Searches with results: {answered}/{total} "
+            "(no overview is offered without results)."
+        ),
+        (
+            f"Verified: {verified}/{answered}. "
+            f"Repaired: {sum(item.repaired for item in outcomes)}."
+        ),
         f"Start here is a labeled relevant file: {start}/{answered}.",
-        f"Tokens: {input_tokens} in, {output_tokens} out "
-        f"(about {input_tokens // max(1, total)} in per overview). "
-        f"Estimated cost: {_cost(config, input_tokens, output_tokens)}.",
+        (
+            f"Tokens: {input_tokens} in, {output_tokens} out "
+            f"(about {input_tokens // max(1, total)} in per overview). "
+            f"Estimated cost: {cost}."
+        ),
     ]
     return "\n".join(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Perform main operations."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument(
         "--live",
         action="store_true",
-        help="Use the configured real model (costs money; sends names and docstrings).",
+        help="Use the configured real model (costs money; sends names and "
+             "docstrings).",
     )
     args = parser.parse_args(argv)
 
     if args.live:
         config = AiConfig.from_environment()
         if not config.active:
-            print("--live needs REPOLENS_AI_ENABLED=true and OPENAI_API_KEY.", file=sys.stderr)
+            print(
+                "--live needs REPOLENS_AI_ENABLED=true and OPENAI_API_KEY.",
+                file=sys.stderr,
+            )
             return 2
-        config = AiConfig(**{**config.__dict__, "daily_call_limit": 10_000, "client_hourly_limit": 0})
+        config = AiConfig(
+            **{
+                **config.__dict__,
+                "daily_call_limit": 10_000,
+                "client_hourly_limit": 0,
+            }
+        )
         outcomes = run(config, lambda: OpenAISearchOverviewProvider(config))
         label = f"live model {config.model}"
     else:
-        config = AiConfig(enabled=True, api_key="offline", daily_call_limit=10_000)
+        config = AiConfig(
+            enabled=True, api_key="offline", daily_call_limit=10_000
+        )
         outcomes = run(config, ScriptedSearchProvider)
         label = "scripted reading-list baseline (NOT a real model)"
 

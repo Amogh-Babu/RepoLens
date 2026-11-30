@@ -23,7 +23,9 @@ SHA = "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d"
 class FakeOpener:
     """Records requested URLs and answers with a body or raises an error."""
 
-    def __init__(self, body: bytes = SHA.encode(), error: Exception | None = None):
+    def __init__(
+        self, body: bytes = SHA.encode(), error: Exception | None = None
+    ):
         self.body = body
         self.error = error
         self.urls: list[str] = []
@@ -36,7 +38,9 @@ class FakeOpener:
 
 
 def _http_error(status: int) -> urllib.error.HTTPError:
-    return urllib.error.HTTPError("https://api.github.com", status, "", {}, None)
+    return urllib.error.HTTPError(
+        "https://api.github.com", status, "", {}, None
+    )
 
 
 def test_resolves_the_default_branch_through_head() -> None:
@@ -56,7 +60,8 @@ def test_escapes_the_ref_in_the_api_url() -> None:
     GitHubRefResolver(url_opener=opener).resolve(REPO_URL, " feature/a b ")
 
     assert opener.urls == [
-        "https://api.github.com/repos/octocat/Hello-World/commits/feature%2Fa%20b"
+        "https://api.github.com/repos/octocat/Hello-World/commits/"
+        "feature%2Fa%20b"
     ]
 
 

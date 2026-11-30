@@ -52,7 +52,8 @@ imports). Leave out results that look unrelated. Do not repeat startHere.
 - uncertainties: up to two short notes, for example that the matches look weak \
 or unrelated to the query, or that the docstrings may be outdated. Leave empty \
 if none.
-- Use only paths exactly as listed in results. Put file paths and code names in \
+- Use only paths exactly as listed in results. Put file paths and code names \
+in \
 `backticks`; name only symbols listed for some result.
 
 Respond only with JSON matching the required schema. Write plain text in every \

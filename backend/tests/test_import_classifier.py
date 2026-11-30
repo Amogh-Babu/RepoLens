@@ -18,7 +18,12 @@ from repolens.analysis import (
     to_analysis_counts,
     to_analyzed_files,
 )
-from repolens.graph import AnalysisRecord, AnalyzedFile, ImportRecord, SqliteGraphStore
+from repolens.graph import (
+    AnalysisRecord,
+    AnalyzedFile,
+    ImportRecord,
+    SqliteGraphStore,
+)
 
 from analysis_fixture import analyze_fixture
 
@@ -71,7 +76,8 @@ def test_a_sibling_relative_import_resolves_to_the_sibling_module() -> None:
 
 
 def test_a_parent_relative_import_resolves_one_package_up() -> None:
-    """`from .. import config` in `app/services/billing.py` is `app/config.py`."""
+    """`from .. import config` in `app/services/billing.py` is
+    `app/config.py`."""
     classified = _classified_fixture()
 
     assert _imports(classified["app/services/billing.py"]) == [
@@ -104,7 +110,9 @@ def test_an_absolute_import_of_a_repository_module_is_internal() -> None:
     ]
 
 
-def test_a_single_name_that_is_a_submodule_resolves_to_the_submodule_file() -> None:
+def test_a_single_name_that_is_a_submodule_resolves_to_the_submodule_file() -> (
+    None
+):
     """`from app.services import billing` points at the submodule file.
 
     The name could also be a re-export from `app/services/__init__.py`. The
@@ -118,7 +126,9 @@ def test_a_single_name_that_is_a_submodule_resolves_to_the_submodule_file() -> N
     resolved = _only(
         classifier,
         "app/main.py",
-        ImportRecord(raw_name="app.services", kind="unresolved", symbols=("billing",)),
+        ImportRecord(
+            raw_name="app.services", kind="unresolved", symbols=("billing",)
+        ),
     )
 
     assert (resolved.kind, resolved.target_path) == (
@@ -127,7 +137,9 @@ def test_a_single_name_that_is_a_submodule_resolves_to_the_submodule_file() -> N
     )
 
 
-def test_a_module_file_beats_a_same_named_directory_for_an_imported_name() -> None:
+def test_a_module_file_beats_a_same_named_directory_for_an_imported_name() -> (
+    None
+):
     """A plain module has no submodules, so the trailing name is an attribute.
 
     Python resolves `app.config` to `app/config.py` first, and a file module
@@ -142,11 +154,16 @@ def test_a_module_file_beats_a_same_named_directory_for_an_imported_name() -> No
         classifier,
         "app/main.py",
         ImportRecord(
-            raw_name="app.config", kind="unresolved", symbols=("DEFAULT_TIMEOUT",)
+            raw_name="app.config",
+            kind="unresolved",
+            symbols=("DEFAULT_TIMEOUT",),
         ),
     )
 
-    assert (resolved.kind, resolved.target_path) == ("internal", "app/config.py")
+    assert (resolved.kind, resolved.target_path) == (
+        "internal",
+        "app/config.py",
+    )
 
 
 def test_an_imported_name_resolves_under_a_package_of_the_same_name() -> None:
@@ -163,7 +180,9 @@ def test_an_imported_name_resolves_under_a_package_of_the_same_name() -> None:
     resolved = _only(
         classifier,
         "app/main.py",
-        ImportRecord(raw_name="app.config", kind="unresolved", symbols=("defaults",)),
+        ImportRecord(
+            raw_name="app.config", kind="unresolved", symbols=("defaults",)
+        ),
     )
 
     assert (resolved.kind, resolved.target_path) == (
@@ -181,7 +200,9 @@ def test_an_imported_name_resolves_inside_a_namespace_package() -> None:
     resolved = _only(
         classifier,
         "app/main.py",
-        ImportRecord(raw_name="app.plugins", kind="unresolved", symbols=("export",)),
+        ImportRecord(
+            raw_name="app.plugins", kind="unresolved", symbols=("export",)
+        ),
     )
 
     assert (resolved.kind, resolved.target_path) == (
@@ -260,7 +281,9 @@ def test_a_star_import_of_an_external_package_is_external() -> None:
     assert (resolved.kind, resolved.target_package) == ("external", "numpy")
 
 
-def test_a_star_import_of_a_missing_repository_module_stays_unresolved() -> None:
+def test_a_star_import_of_a_missing_repository_module_stays_unresolved() -> (
+    None
+):
     """A star import is resolved from its module, and never guessed.
 
     `app/` holds no package file here, so there is no closest parent package
@@ -271,7 +294,12 @@ def test_a_star_import_of_a_missing_repository_module_stays_unresolved() -> None
     resolved = _only(
         classifier,
         "app/main.py",
-        ImportRecord(raw_name="app.plugins", kind="unresolved", symbols=("*",)),
+        ImportRecord(
+            raw_name="app.plugins",
+            kind="unresolved",
+            symbols=(
+                "*",
+            )),
     )
 
     assert (resolved.kind, resolved.target_path, resolved.target_package) == (
@@ -281,7 +309,9 @@ def test_a_star_import_of_a_missing_repository_module_stays_unresolved() -> None
     )
 
 
-def test_stdlib_and_third_party_imports_are_external_with_their_package() -> None:
+def test_stdlib_and_third_party_imports_are_external_with_their_package() -> (
+    None
+):
     classified = _classified_fixture()
 
     assert _imports(classified["app/compat.py"]) == [
@@ -314,17 +344,22 @@ def test_every_fixture_import_is_labeled_internal_or_external() -> None:
     classified = _classified_fixture()
 
     kinds = {
-        imported.kind for file in classified.values() for imported in file.imports
+        imported.kind
+        for file in classified.values()
+        for imported in file.imports
     }
     assert kinds == {"internal", "external"}
 
 
-def test_a_package_directory_takes_precedence_over_a_same_named_module() -> None:
+def test_a_package_directory_takes_precedence_over_a_same_named_module() -> (
+    None
+):
     classifier = ImportClassifier(("app/config.py", "app/config/__init__.py"))
 
     resolved = _only(
         classifier,
-        "app/main.py", ImportRecord(raw_name="app.config", kind="unresolved")
+        "app/main.py",
+        ImportRecord(raw_name="app.config", kind="unresolved"),
     )
 
     assert resolved.target_path == "app/config/__init__.py"
@@ -335,10 +370,14 @@ def test_a_stub_only_module_resolves_to_its_pyi_file() -> None:
 
     resolved = _only(
         classifier,
-        "app/main.py", ImportRecord(raw_name="app.protocol", kind="unresolved")
+        "app/main.py",
+        ImportRecord(raw_name="app.protocol", kind="unresolved"),
     )
 
-    assert (resolved.kind, resolved.target_path) == ("internal", "app/protocol.pyi")
+    assert (resolved.kind, resolved.target_path) == (
+        "internal",
+        "app/protocol.pyi",
+    )
 
 
 def test_a_namespace_package_submodule_resolves_without_an_init_file() -> None:
@@ -346,7 +385,8 @@ def test_a_namespace_package_submodule_resolves_without_an_init_file() -> None:
 
     resolved = _only(
         classifier,
-        "app/main.py", ImportRecord(raw_name="app.plugins.export", kind="unresolved")
+        "app/main.py",
+        ImportRecord(raw_name="app.plugins.export", kind="unresolved"),
     )
 
     assert (resolved.kind, resolved.target_path) == (
@@ -364,10 +404,15 @@ def test_a_package_under_a_source_root_resolves_from_inside_that_root() -> None:
     resolved = _only(
         classifier,
         "src/app/main.py",
-        ImportRecord(raw_name="app.config", kind="unresolved", symbols=("Settings",)),
+        ImportRecord(
+            raw_name="app.config", kind="unresolved", symbols=("Settings",)
+        ),
     )
 
-    assert (resolved.kind, resolved.target_path) == ("internal", "src/app/config.py")
+    assert (resolved.kind, resolved.target_path) == (
+        "internal",
+        "src/app/config.py",
+    )
     assert classifier.source_roots == ("", "src")
 
 
@@ -398,7 +443,9 @@ def test_a_missing_module_does_not_resolve_into_another_checkout() -> None:
     Service B's own `app` package is the one Python would import, so a module
     only service A has is missing, not a cross-checkout dependency.
     """
-    classifier = ImportClassifier(("service_a/app/only_a.py", "service_b/app/main.py"))
+    classifier = ImportClassifier(
+        ("service_a/app/only_a.py", "service_b/app/main.py")
+    )
 
     resolved = _only(
         classifier,
@@ -413,7 +460,9 @@ def test_a_missing_module_does_not_resolve_into_another_checkout() -> None:
     )
 
 
-def test_a_missing_name_does_not_resolve_into_another_packaged_checkout() -> None:
+def test_a_missing_name_does_not_resolve_into_another_packaged_checkout() -> (
+    None
+):
     """The same boundary holds when both checkouts are regular packages."""
     classifier = ImportClassifier(
         (
@@ -450,13 +499,20 @@ def test_a_package_outside_the_importing_tree_still_resolves() -> None:
     resolved = _only(
         classifier,
         "tests/test_main.py",
-        ImportRecord(raw_name="app.config", kind="unresolved", symbols=("Settings",)),
+        ImportRecord(
+            raw_name="app.config", kind="unresolved", symbols=("Settings",)
+        ),
     )
 
-    assert (resolved.kind, resolved.target_path) == ("internal", "src/app/config.py")
+    assert (resolved.kind, resolved.target_path) == (
+        "internal",
+        "src/app/config.py",
+    )
 
 
-def test_a_missing_module_under_a_repository_directory_stays_unresolved() -> None:
+def test_a_missing_module_under_a_repository_directory_stays_unresolved() -> (
+    None
+):
     """A broken repository-relative import is not an external package.
 
     `app/` is a repository directory with no package file of its own, so no
@@ -466,7 +522,8 @@ def test_a_missing_module_under_a_repository_directory_stays_unresolved() -> Non
 
     resolved = _only(
         classifier,
-        "app/main.py", ImportRecord(raw_name="app.missing", kind="unresolved")
+        "app/main.py",
+        ImportRecord(raw_name="app.missing", kind="unresolved"),
     )
 
     assert (resolved.kind, resolved.target_path, resolved.target_package) == (
@@ -476,14 +533,17 @@ def test_a_missing_module_under_a_repository_directory_stays_unresolved() -> Non
     )
 
 
-def test_a_relative_import_reaching_past_the_repository_root_is_unresolved() -> None:
+def test_relative_import_past_repo_root_is_unresolved() -> None:
     classifier = ImportClassifier(("app/__init__.py", "app/main.py"))
 
     resolved = _only(
         classifier,
         "app/main.py",
         ImportRecord(
-            raw_name="...config", kind="unresolved", level=3, symbols=("config",)
+            raw_name="...config",
+            kind="unresolved",
+            level=3,
+            symbols=("config",),
         ),
     )
 
@@ -504,7 +564,9 @@ def test_a_relative_import_is_never_classified_as_an_external_package() -> None:
     assert (resolved.kind, resolved.target_package) == ("unresolved", None)
 
 
-def test_a_package_import_of_an_unknown_name_does_not_target_its_own_file() -> None:
+def test_a_package_import_of_an_unknown_name_does_not_target_its_own_file() -> (
+    None
+):
     """`from . import missing` in a package must not become a self edge."""
     classifier = ImportClassifier(("app/__init__.py",))
 
@@ -524,12 +586,18 @@ def test_classification_keeps_every_other_field_of_a_file_unchanged() -> None:
 
     classified = classify_imports(analyzed)
 
-    assert [file.path for file in classified] == [file.path for file in analyzed]
-    assert [file.symbols for file in classified] == [file.symbols for file in analyzed]
+    assert [file.path for file in classified] == [
+        file.path for file in analyzed
+    ]
+    assert [file.symbols for file in classified] == [
+        file.symbols for file in analyzed
+    ]
     assert [file.line_count for file in classified] == [
         file.line_count for file in analyzed
     ]
-    assert [file.parsed for file in classified] == [file.parsed for file in analyzed]
+    assert [file.parsed for file in classified] == [
+        file.parsed for file in analyzed
+    ]
 
 
 def test_an_unparsable_file_is_classified_without_stopping_the_run() -> None:
@@ -604,7 +672,8 @@ def test_file_detail_splits_internal_and_external_imports() -> None:
         ("app.services.billing", "app/services/billing.py"),
     ]
     assert [
-        (imported.raw_name, imported.package) for imported in detail.external_imports
+        (imported.raw_name, imported.package)
+        for imported in detail.external_imports
     ] == [("argparse", "argparse"), ("os.path", "os")]
     assert detail.unresolved_imports == ()
 
@@ -625,15 +694,21 @@ def test_a_repository_with_a_broken_package_init_still_classifies(
 ) -> None:
     """One unparsable file cannot stop resolution for the files around it."""
     (tmp_path / "app").mkdir()
-    (tmp_path / "app" / "__init__.py").write_text("def broken(\n", encoding="utf-8")
-    (tmp_path / "app" / "config.py").write_text("TIMEOUT = 30\n", encoding="utf-8")
+    (tmp_path / "app" / "__init__.py").write_text(
+        "def broken(\n", encoding="utf-8"
+    )
+    (tmp_path / "app" / "config.py").write_text(
+        "TIMEOUT = 30\n", encoding="utf-8"
+    )
     (tmp_path / "app" / "main.py").write_text(
-        "from . import config\nfrom app import broken\nimport httpx\n", encoding="utf-8"
+        "from . import config\nfrom app import broken\nimport httpx\n",
+        encoding="utf-8",
     )
 
     analysis = AnalysisService().analyze_repository(tmp_path)
     classified = {
-        file.path: file for file in classify_imports(to_analyzed_files(analysis))
+        file.path: file
+        for file in classify_imports(to_analyzed_files(analysis))
     }
 
     assert classified["app/__init__.py"].parsed is False
@@ -652,10 +727,15 @@ def test_a_repository_with_a_broken_package_init_still_classifies(
 # ---------------------------------------------------------------------------
 
 
-def _imports_by_path(files: tuple[AnalyzedFile, ...]) -> dict[str, list[tuple]]:
+def _imports_by_path(
+        files: tuple[AnalyzedFile, ...]) -> dict[str, list[tuple]]:
     return {
         file.path: [
-            (record.raw_name, record.kind, record.target_path or record.target_package)
+            (
+                record.raw_name,
+                record.kind,
+                record.target_path or record.target_package,
+            )
             for record in file.imports
         ]
         for file in files
@@ -666,7 +746,9 @@ def _classify(*files: AnalyzedFile) -> dict[str, list[tuple]]:
     return _imports_by_path(classify_imports(files))
 
 
-def _imp(raw_name: str, level: int = 0, symbols: tuple[str, ...] = ()) -> ImportRecord:
+def _imp(
+    raw_name: str, level: int = 0, symbols: tuple[str, ...] = ()
+) -> ImportRecord:
     return ImportRecord(
         raw_name=raw_name, kind="unresolved", level=level, symbols=symbols
     )
@@ -691,7 +773,9 @@ def test_classifies_the_analysis_mini_repo() -> None:
         ("..config", "internal", "app/config.py"),
     ]
     assert ("ujson", "external", "ujson") in imports["app/compat.py"]
-    assert ("app.config", "internal", "app/config.py") in imports["app/compat.py"]
+    assert ("app.config", "internal", "app/config.py") in imports[
+        "app/compat.py"
+    ]
 
 
 def test_from_import_of_submodules_yields_one_record_per_module() -> None:
@@ -714,7 +798,9 @@ def test_from_import_of_submodules_yields_one_record_per_module() -> None:
 
 def test_from_import_of_only_submodules_skips_the_package_itself() -> None:
     imports = _classify(
-        AnalyzedFile(path="main.py", imports=(_imp("pkg", symbols=("alpha",)),)),
+        AnalyzedFile(
+            path="main.py", imports=(_imp("pkg", symbols=("alpha",)),)
+        ),
         AnalyzedFile(path="pkg/__init__.py"),
         AnalyzedFile(path="pkg/alpha.py"),
     )
@@ -763,11 +849,16 @@ def test_missing_local_and_relative_targets_are_unresolved() -> None:
     ]
 
 
-def test_star_import_links_to_the_package_and_self_imports_are_dropped() -> None:
+def test_star_import_links_to_the_package_and_self_imports_are_dropped() -> (
+    None
+):
     imports = _classify(
         AnalyzedFile(
             path="pkg/__init__.py",
-            imports=(_imp(".", level=1, symbols=("helper",)), _imp(".sub", 1, ("*",))),
+            imports=(
+                _imp(".", level=1, symbols=("helper",)),
+                _imp(".sub", 1, ("*",)),
+            ),
         ),
         AnalyzedFile(path="pkg/sub.py"),
     )

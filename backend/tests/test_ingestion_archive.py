@@ -46,7 +46,9 @@ def _write_symlink_zip(path: Path, name: str, target: str) -> Path:
     return path
 
 
-def test_extracts_files_to_disk_and_strips_the_github_prefix(tmp_path: Path) -> None:
+def test_extracts_files_to_disk_and_strips_the_github_prefix(
+    tmp_path: Path,
+) -> None:
     archive = _write_zip(
         tmp_path / "repo.zip",
         {
@@ -62,7 +64,9 @@ def test_extracts_files_to_disk_and_strips_the_github_prefix(tmp_path: Path) -> 
 
     assert files == ("README.md", "app/__init__.py", "app/main.py")
     assert (destination / "README.md").read_text() == "# hello\n"
-    assert (destination / "app" / "main.py").read_text() == "print('never run')\n"
+    assert (
+        destination / "app" / "main.py"
+    ).read_text() == "print('never run')\n"
 
 
 def test_creates_the_destination_directory(tmp_path: Path) -> None:
@@ -87,7 +91,9 @@ def test_keeps_root_level_entries_when_there_is_no_single_prefix(
     assert files == ("README.md", "pkg/mod.py")
 
 
-def test_keeps_prefixes_when_several_top_level_entries_exist(tmp_path: Path) -> None:
+def test_keeps_prefixes_when_several_top_level_entries_exist(
+    tmp_path: Path,
+) -> None:
     archive = _write_zip(
         tmp_path / "repo.zip", {"one/a.py": "a\n", "two/b.py": "b\n"}
     )
@@ -108,8 +114,11 @@ def test_keeps_prefixes_when_several_top_level_entries_exist(tmp_path: Path) -> 
         "subdir/../../escaped.py",
     ],
 )
-def test_rejects_path_traversal_members(tmp_path: Path, member_name: str) -> None:
-    archive = _write_zip(tmp_path / "repo.zip", {member_name: "pwned = True\n"})
+def test_rejects_path_traversal_members(
+    tmp_path: Path, member_name: str
+) -> None:
+    archive = _write_zip(tmp_path / "repo.zip",
+                         {member_name: "pwned = True\n"})
     destination = tmp_path / "snapshot"
 
     with pytest.raises(UnsafeArchiveError) as excinfo:
@@ -134,7 +143,8 @@ def test_rejects_path_traversal_members(tmp_path: Path, member_name: str) -> Non
 def test_rejects_absolute_and_windows_style_members(
     tmp_path: Path, member_name: str
 ) -> None:
-    archive = _write_zip(tmp_path / "repo.zip", {member_name: "pwned = True\n"})
+    archive = _write_zip(tmp_path / "repo.zip",
+                         {member_name: "pwned = True\n"})
     destination = tmp_path / "snapshot"
 
     with pytest.raises(UnsafeArchiveError):
@@ -179,14 +189,17 @@ def test_rejects_archives_with_too_many_files(tmp_path: Path) -> None:
     assert excinfo.value.code == "ARCHIVE_TOO_LARGE"
 
 
-def test_rejects_archives_that_expand_past_the_size_cap(tmp_path: Path) -> None:
+def test_rejects_archives_that_expand_past_the_size_cap(
+        tmp_path: Path) -> None:
     archive = _write_zip(
         tmp_path / "repo.zip", {f"{PREFIX}/big.py": "A" * 5000}
     )
 
     with pytest.raises(ArchiveTooLargeError):
         extract_zip_archive(
-            archive, tmp_path / "snapshot", ArchiveLimits(max_extracted_bytes=100)
+            archive,
+            tmp_path / "snapshot",
+            ArchiveLimits(max_extracted_bytes=100),
         )
 
 
@@ -201,7 +214,12 @@ def test_rejects_bytes_that_are_not_a_zip_archive(tmp_path: Path) -> None:
 
 
 def test_rejects_archives_that_contain_no_files(tmp_path: Path) -> None:
-    archive = _write_zip(tmp_path / "repo.zip", {}, directories=(f"{PREFIX}/",))
+    archive = _write_zip(
+        tmp_path / "repo.zip",
+        {},
+        directories=(
+            f"{PREFIX}/",
+        ))
 
     with pytest.raises(ArchiveFormatError):
         extract_zip_archive(archive, tmp_path / "snapshot")
