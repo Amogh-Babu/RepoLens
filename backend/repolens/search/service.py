@@ -47,11 +47,22 @@ _MAX_READING_LIST_RESULTS = 20
 SearchIntent = Literal["implementation", "configuration", "tests"]
 # How much a reading goal moves the files it is about, up or down.
 _GOAL_BOOST = 2.0
-_TEST_PARTS = frozenset({"test", "tests", "spec", "specs", "example", "examples"})
-_CONFIG_PARTS = frozenset({
-    "config", "configuration", "settings", "deploy", "deployment",
-    "dockerfile", "compose", "helm", "env",
-})
+_TEST_PARTS = frozenset(
+    {"test", "tests", "spec", "specs", "example", "examples"}
+)
+_CONFIG_PARTS = frozenset(
+    {
+        "config",
+        "configuration",
+        "settings",
+        "deploy",
+        "deployment",
+        "dockerfile",
+        "compose",
+        "helm",
+        "env",
+    }
+)
 
 # Docstrings and comments are sentences, so a short term would match inside
 # almost every one of them ("i" in "this", "in" in "using"). In these fields a
@@ -79,9 +90,13 @@ class PaginationValidationError(ValueError):
 class SearchService:
     """Search analyzed repository records and suggest a reading order."""
 
-    def __init__(self, index: SearchIndex, embedder: Embedder | None = None) -> None:
+    def __init__(
+        self, index: SearchIndex, embedder: Embedder | None = None
+    ) -> None:
         self._index = index
-        self._embedder = embedder or getattr(index, "embedder", None) or HashEmbedder()
+        self._embedder = (
+            embedder or getattr(index, "embedder", None) or HashEmbedder()
+        )
 
     def search(
         self,
@@ -93,6 +108,7 @@ class SearchService:
         include_semantic: bool = True,
         intent: SearchIntent | None = None,
     ) -> SearchPage:
+        """Perform search operations."""
         terms = self._topic_terms(self._parse_query(query))
         self._validate_pagination(offset, limit)
         all_documents = list(self._index.get_search_documents(analysis_id))
@@ -110,9 +126,13 @@ class SearchService:
             if not matches:
                 continue
 
-            matched_terms = {term for match in matches for term in match.matched_terms}
+            matched_terms = {
+                term for match in matches for term in match.matched_terms
+            }
             evidence_terms = {
-                (match.kind, term) for match in matches for term in match.matched_terms
+                (match.kind, term)
+                for match in matches
+                for term in match.matched_terms
             }
             score = sum(_FIELD_WEIGHTS[kind] for kind, _ in evidence_terms)
             score += len(matched_terms) * 3.0
@@ -148,10 +168,16 @@ class SearchService:
             semantic_scores,
             key=lambda path: (-semantic_scores[path][0], path.casefold()),
         )[:_SEMANTIC_RESULT_LIMIT]
-        keyword_ranks = {path: rank for rank, path in enumerate(keyword_order, 1)}
-        semantic_ranks = {path: rank for rank, path in enumerate(semantic_order, 1)}
+        keyword_ranks = {
+            path: rank for rank, path in enumerate(keyword_order, 1)
+        }
+        semantic_ranks = {
+            path: rank for rank, path in enumerate(semantic_order, 1)
+        }
         candidate_paths = set(keyword_ranks) | set(semantic_ranks)
-        candidates: list[tuple[SearchDocument, tuple[MatchEvidence, ...], float]] = []
+        candidates: list[
+            tuple[SearchDocument, tuple[MatchEvidence, ...], float]
+        ] = []
         ranked: list[RankedFile] = []
         for path in candidate_paths:
             document = documents_by_path[path]
@@ -164,13 +190,16 @@ class SearchService:
                         (),
                     ),
                 )
-            dependency_count = len(candidate_paths.intersection(document.depended_on_by))
+            dependency_count = len(
+                candidate_paths.intersection(document.depended_on_by)
+            )
             keyword_rank = keyword_ranks.get(path)
             semantic_rank = semantic_ranks.get(path)
             if semantic_scores:
                 score = (
                     _KEYWORD_RRF_WEIGHT / (_RRF_K + keyword_rank)
-                    if keyword_rank is not None else 0.0
+                    if keyword_rank is not None
+                    else 0.0
                 )
                 if semantic_rank is not None:
                     score += _SEMANTIC_RRF_WEIGHT / (_RRF_K + semantic_rank)
@@ -221,7 +250,9 @@ class SearchService:
             limit=limit,
             has_more=offset + len(page_results) < len(ordered),
             matched_paths=tuple(result.path for result in ordered),
-            semantic_status=self._semantic_status(analysis_id, include_semantic),
+            semantic_status=self._semantic_status(
+                analysis_id, include_semantic
+            ),
             test_recommendations=test_recommendations,
         )
 
@@ -294,8 +325,11 @@ class SearchService:
             classified.append(replace(result, role=role))
         return classified, tuple(tests)
 
-    def _semantic_status(self, analysis_id: str, include_semantic: bool) -> str | None:
-        """How far this search could use semantic matching, or None if unknown."""
+    def _semantic_status(
+        self, analysis_id: str, include_semantic: bool
+    ) -> str | None:
+        """How far this search could use semantic matching, or None if
+        unknown."""
         if not include_semantic:
             return None
         get_status = getattr(self._index, "get_semantic_status", None)
@@ -305,7 +339,10 @@ class SearchService:
     def _is_test_path(path: str) -> bool:
         parts = re.split(r"[/_.-]+", path.casefold())
         filename = path.rsplit("/", 1)[-1].casefold()
-        return any(part in _TEST_PARTS for part in parts) or filename == "conftest.py"
+        return (
+            any(part in _TEST_PARTS for part in parts)
+            or filename == "conftest.py"
+        )
 
     @staticmethod
     def _reading_goal(
@@ -321,7 +358,8 @@ class SearchService:
             return 1.0, None
         parts = re.split(r"[/_.-]+", path.casefold())
         is_test = SearchService._is_test_path(path)
-        is_config = not is_test and any(part in _CONFIG_PARTS for part in parts)
+        is_config = not is_test and any(
+            part in _CONFIG_PARTS for part in parts)
         if intent == "tests" and is_test:
             return _GOAL_BOOST, "Ranked higher: a test or example file."
         if intent == "configuration" and is_config:
@@ -339,7 +377,10 @@ class SearchService:
         documents: list[SearchDocument],
     ) -> dict[str, tuple[float, str]]:
         get_status = getattr(self._index, "get_semantic_status", None)
-        if get_status is not None and get_status(analysis_id) not in (None, "complete"):
+        if get_status is not None and get_status(analysis_id) not in (
+            None,
+            "complete",
+        ):
             # Nothing was embedded, so the query need not be either.
             return {}
         semantic_matches = getattr(self._index, "semantic_matches", None)
@@ -358,12 +399,16 @@ class SearchService:
                 paths = {document.path for document in documents}
                 return {
                     path: match
-                    for path, match in semantic_matches(analysis_id, query_vector).items()
+                    for path, match in semantic_matches(
+                        analysis_id, query_vector
+                    ).items()
                     if path in paths
                 }
         except Exception:
             _LOGGER.warning(
-                "Semantic search unavailable for analysis %s", analysis_id, exc_info=True
+                "Semantic search unavailable for analysis %s",
+                analysis_id,
+                exc_info=True,
             )
             return {}
         # One matrix product scores the query against every chunk.
@@ -377,13 +422,16 @@ class SearchService:
     @staticmethod
     def _reading_order(
         ranked: list[RankedFile],
-        candidates: list[tuple[SearchDocument, tuple[MatchEvidence, ...], float]],
+        candidates: list[
+            tuple[SearchDocument, tuple[MatchEvidence, ...], float]
+        ],
         *,
         prioritize_relevance: bool = False,
         semantic_only_scores: dict[str, float] | None = None,
         keyword_scores: dict[str, float] | None = None,
     ) -> list[RankedFile]:
-        """Order results by relevance and dependencies, explaining each position.
+        """Order results by relevance and dependencies, explaining each\
+        position.
 
         A Kahn topological sort over the imports between matching files:
         a file is ready once its comparable matching dependencies are placed.
@@ -391,10 +439,18 @@ class SearchService:
         only import cycles remain, the strongest remaining match goes first.
         """
         results_by_path = {result.path: result for result in ranked}
-        dependents: dict[str, set[str]] = {path: set() for path in results_by_path}
-        prerequisites: dict[str, set[str]] = {path: set() for path in results_by_path}
-        deferred: dict[str, set[str]] = {path: set() for path in results_by_path}
-        deferred_by: dict[str, set[str]] = {path: set() for path in results_by_path}
+        dependents: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        prerequisites: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        deferred: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
+        deferred_by: dict[str, set[str]] = {
+            path: set() for path in results_by_path
+        }
         semantic_only_scores = semantic_only_scores or {}
         keyword_scores = keyword_scores or {}
 
@@ -428,7 +484,9 @@ class SearchService:
                 dependents[dependency_path].add(dependent_path)
                 prerequisites[dependent_path].add(dependency_path)
 
-        prerequisite_count = {path: len(deps) for path, deps in prerequisites.items()}
+        prerequisite_count = {
+            path: len(deps) for path, deps in prerequisites.items()
+        }
         ready: list[tuple[float, str, str]] = []
         for path, count in prerequisite_count.items():
             if count == 0:
@@ -443,13 +501,18 @@ class SearchService:
                 remaining_paths = set(results_by_path).difference(placed)
                 cycle_break = min(
                     remaining_paths,
-                    key=lambda path: (-results_by_path[path].score, path.casefold()),
+                    key=lambda path: (
+                        -results_by_path[path].score,
+                        path.casefold(),
+                    ),
                 )
                 cycle_partners[cycle_break] = SearchService._cycle_partners(
                     cycle_break, prerequisites, placed
                 )
                 result = results_by_path[cycle_break]
-                heapq.heappush(ready, (-result.score, cycle_break.casefold(), cycle_break))
+                heapq.heappush(
+                    ready, (-result.score, cycle_break.casefold(), cycle_break)
+                )
 
             _, _, path = heapq.heappop(ready)
             if path in placed:
@@ -464,44 +527,73 @@ class SearchService:
                     result = results_by_path[dependent_path]
                     heapq.heappush(
                         ready,
-                        (-result.score, dependent_path.casefold(), dependent_path),
+                        (
+                            -result.score,
+                            dependent_path.casefold(),
+                            dependent_path,
+                        ),
                     )
 
         position = {path: index for index, path in enumerate(ordered_paths)}
         ordered: list[RankedFile] = []
         for path in ordered_paths:
             before = sorted(
-                (dep for dep in prerequisites[path] | deferred[path]
-                 if position[dep] < position[path]),
+                (
+                    dep
+                    for dep in prerequisites[path] | deferred[path]
+                    if position[dep] < position[path]
+                ),
                 key=lambda dep: position[dep],
             )
             after = sorted(
-                (dep for dep in dependents[path] | deferred_by[path]
-                 if position[dep] > position[path]),
+                (
+                    dep
+                    for dep in dependents[path] | deferred_by[path]
+                    if position[dep] > position[path]
+                ),
                 key=lambda dep: position[dep],
             )
             in_cycle, held_back = cycle_partners.get(path, ([], []))
-            reason = SearchService._build_order_reason(before, after, in_cycle, held_back)
+            reason = SearchService._build_order_reason(
+                before, after, in_cycle, held_back
+            )
             stronger_before = sorted(
-                (dep for dep in deferred[path] if position[dep] > position[path]),
+                (
+                    dep
+                    for dep in deferred[path]
+                    if position[dep] > position[path]
+                ),
                 key=lambda dep: position[dep],
             )
             stronger_importers = sorted(
-                (dep for dep in deferred_by[path] if position[dep] < position[path]),
+                (
+                    dep
+                    for dep in deferred_by[path]
+                    if position[dep] < position[path]
+                ),
                 key=lambda dep: position[dep],
             )
             if stronger_before or stronger_importers:
                 explanation = []
                 if stronger_before:
                     explanation.append(
-                        f"Comes before {SearchService._name_files(stronger_before)}, "
-                        "which it imports, because it is a stronger starting point"
+                        "Comes before "
+                        f"{SearchService._name_files(stronger_before)}, "
+                        "which it imports, because it is a stronger starting "
+                        "point"
                     )
                 if stronger_importers:
-                    verb = "imports" if len(stronger_importers) == 1 else "import"
-                    ending = "is a stronger starting point" if len(stronger_importers) == 1 else "are stronger starting points"
+                    verb = (
+                        "imports" if len(stronger_importers) == 1 else "import"
+                    )
+                    ending = (
+                        "is a stronger starting point"
+                        if len(stronger_importers) == 1
+                        else "are stronger starting points"
+                    )
                     explanation.append(
-                        f"Comes after {SearchService._name_files(stronger_importers)}, "
+                        "Comes after "
+                        f"{SearchService._name_files(stronger_importers)}, "
                         f"which {verb} it and {ending}"
                     )
                 if not before and not after and not in_cycle and not held_back:
@@ -515,7 +607,8 @@ class SearchService:
     def _cycle_partners(
         path: str, prerequisites: dict[str, set[str]], placed: set[str]
     ) -> tuple[list[str], list[str]]:
-        """Split the unplaced files `path` imports by why they could not go first.
+        """Split the unplaced files `path` imports by why they could not go\
+        first.
 
         The first list imports `path` back, directly or through other
         unplaced files, so they share an import cycle with it. The second
@@ -523,7 +616,9 @@ class SearchService:
         """
         in_cycle: list[str] = []
         held_back: list[str] = []
-        for dependency in sorted(prerequisites[path].difference(placed), key=str.casefold):
+        for dependency in sorted(
+            prerequisites[path].difference(placed), key=str.casefold
+        ):
             seen: set[str] = set()
             stack = [dependency]
             loops_back = False
@@ -557,15 +652,17 @@ class SearchService:
         parts: list[str] = []
         if cycle_with:
             parts.append(
-                f"Part of an import cycle with {SearchService._name_files(cycle_with)}, "
+                "Part of an import cycle with "
+                f"{SearchService._name_files(cycle_with)}, "
                 "so it is placed by how strongly it matches"
             )
         if held_back:
             verb = "is" if len(held_back) == 1 else "are"
             parts.append(
-                f"Comes before {SearchService._name_files(held_back)}, which it imports, "
-                f"because {'that file' if len(held_back) == 1 else 'they'} {verb} "
-                "held back by an import cycle"
+                "Comes before "
+                f"{SearchService._name_files(held_back)}, which it imports, "
+                f"because {'that file' if len(held_back) == 1 else 'they'} "
+                f"{verb} held back by an import cycle"
             )
         if imports_before:
             parts.append(
@@ -574,16 +671,18 @@ class SearchService:
             )
         if imported_by_after:
             verb = "imports" if len(imported_by_after) == 1 else "import"
+            imported_names = SearchService._name_files(imported_by_after)
             parts.append(
-                f"Comes before {SearchService._name_files(imported_by_after)}, "
-                f"which {verb} it"
+                f"Comes before {imported_names}, which {verb} it"
             )
         if not parts:
             return (
                 "Does not import or get imported by the other results, "
                 "so it is placed by how strongly it matches."
             )
-        sentence = "; ".join(parts[:1] + [part[0].lower() + part[1:] for part in parts[1:]])
+        sentence = "; ".join(
+            parts[:1] + [part[0].lower() + part[1:] for part in parts[1:]]
+        )
         return sentence + "."
 
     @staticmethod
@@ -597,8 +696,14 @@ class SearchService:
 
     @staticmethod
     def _validate_pagination(offset: int, limit: int) -> None:
-        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
-            raise PaginationValidationError("Offset must be a non-negative integer.")
+        if (
+            isinstance(offset, bool)
+            or not isinstance(offset, int)
+            or offset < 0
+        ):
+            raise PaginationValidationError(
+                "Offset must be a non-negative integer."
+            )
         if (
             isinstance(limit, bool)
             or not isinstance(limit, int)
@@ -618,7 +723,9 @@ class SearchService:
         words is searched as written, so `io` or `do` still finds something.
         """
         topical = tuple(
-            term for term in terms if len(term) > 1 and term not in _PROSE_STOP_WORDS
+            term
+            for term in terms
+            if len(term) > 1 and term not in _PROSE_STOP_WORDS
         )
         return topical or terms
 
@@ -627,8 +734,13 @@ class SearchService:
         if not isinstance(query, str):
             raise QueryValidationError("Query must be a string.")
         if len(query) > _MAX_QUERY_LENGTH:
-            raise QueryValidationError("Query must be 200 characters or fewer.")
-        terms = tuple(dict.fromkeys(term.casefold() for term in _TOKEN_PATTERN.findall(query)))
+            raise QueryValidationError(
+                "Query must be 200 characters or fewer.")
+        terms = tuple(
+            dict.fromkeys(
+                term.casefold() for term in _TOKEN_PATTERN.findall(query)
+            )
+        )
         if not terms:
             raise QueryValidationError("Enter a keyword to search.")
         return terms
@@ -667,7 +779,9 @@ class SearchService:
         return tuple(matches)
 
     @staticmethod
-    def _build_reason(matches: tuple[MatchEvidence, ...], dependency_count: int) -> str:
+    def _build_reason(
+        matches: tuple[MatchEvidence, ...], dependency_count: int
+    ) -> str:
         if matches and matches[0].kind == "semantic":
             reason = (
                 "Possible semantic match in indexed names: "
@@ -682,7 +796,9 @@ class SearchService:
         if len(matches) > 2:
             reason += f" and {len(matches) - 2} more match(es)"
         if dependency_count:
-            reason += f"; depended on by {dependency_count} other matching file(s)"
+            reason += (
+                f"; depended on by {dependency_count} other matching file(s)"
+            )
         return reason + "."
 
     @staticmethod

@@ -11,32 +11,45 @@ from repolens.search.embedding import FastEmbedEmbedder, document_chunks
 
 
 class InMemorySearchIndex:
-    def __init__(self, documents_by_analysis: dict[str, list[SearchDocument]]) -> None:
+    """Represent InMemorySearchIndex."""
+
+    def __init__(
+        self, documents_by_analysis: dict[str, list[SearchDocument]]
+    ) -> None:
         self._documents_by_analysis = documents_by_analysis
         self._embeddings: dict[
             str, dict[str, list[tuple[str, tuple[float, ...]]]]
         ] = {}
 
     def get_search_documents(self, analysis_id: str) -> list[SearchDocument]:
+        """Perform get search documents operations."""
         return self._documents_by_analysis.get(analysis_id, [])
 
     def get_search_embeddings(
         self, analysis_id: str
     ) -> dict[str, list[tuple[str, tuple[float, ...]]]]:
+        """Perform get search embeddings operations."""
         return self._embeddings.get(analysis_id, {})
 
 
 class FixedEmbedder:
+    """Represent FixedEmbedder."""
+
     @property
     def model_id(self) -> str:
+        """Perform model id operations."""
         return "test"
 
     def embed(self, texts: list[str]) -> list[tuple[float, ...]]:
+        """Perform embed operations."""
         return [(1.0, 0.0) for _ in texts]
 
 
 class SearchServiceTest(unittest.TestCase):
+    """Represent SearchServiceTest."""
+
     def setUp(self) -> None:
+        """Set up the search service test fixtures."""
         self.documents = [
             SearchDocument(
                 path="src/authentication.py",
@@ -48,12 +61,17 @@ class SearchServiceTest(unittest.TestCase):
         self.index = InMemorySearchIndex({"analysis-1": self.documents})
         self.service = SearchService(self.index)
 
-    def test_fastembed_uses_the_bge_query_instruction_and_bare_passages(self) -> None:
+    def test_fastembed_uses_the_bge_query_instruction_and_bare_passages(
+        self,
+    ) -> None:
         class FakeModel:
+            """Represent FakeModel."""
+
             texts = []
             batch_size = None
 
             def embed(self, texts, batch_size):
+                """Perform embed operations."""
                 self.texts = list(texts)
                 self.batch_size = batch_size
                 # A vector that says which text it came from.
@@ -72,7 +90,8 @@ class SearchServiceTest(unittest.TestCase):
         )
 
         # Shortest first, so each batch is padded to similar lengths...
-        self.assertEqual(["app", "pipeline implementation", query], model.texts)
+        self.assertEqual(
+            ["app", "pipeline implementation", query], model.texts)
         # ...but the vectors come back in input order.
         self.assertEqual(
             [[float(len(query))], [23.0], [3.0]],
@@ -86,7 +105,9 @@ class SearchServiceTest(unittest.TestCase):
     def test_matches_names_symbols_references_and_comments(self) -> None:
         page = self.service.search("analysis-1", "authentication login users")
 
-        self.assertEqual(["src/authentication.py"], [result.path for result in page.results])
+        self.assertEqual(
+            ["src/authentication.py"], [result.path for result in page.results]
+        )
         self.assertEqual(
             {"filename", "symbol", "reference"},
             {match.kind for match in page.results[0].matches},
@@ -104,7 +125,9 @@ class SearchServiceTest(unittest.TestCase):
 
         self.assertGreater(len(chunks), 2)
         self.assertLessEqual(len(chunks), 16)
-        self.assertTrue(all(chunk.startswith("app runtime py\n") for chunk in chunks))
+        self.assertTrue(
+            all(chunk.startswith("app runtime py\n") for chunk in chunks)
+        )
         # Several short names share a chunk, in source order...
         self.assertIn("start server load config", chunks[0])
         # ...and every chunk stays small enough to match one topic sharply.
@@ -130,17 +153,24 @@ class SearchServiceTest(unittest.TestCase):
                 symbols=("authenticate_request",),
                 depended_on_by=("auth/views.py",),
             ),
-            SearchDocument(path="auth/views.py", symbols=("authenticate_view",)),
+            SearchDocument(
+                path="auth/views.py", symbols=("authenticate_view",)
+            ),
         ]
         service = SearchService(InMemorySearchIndex({"analysis-1": documents}))
 
         page = service.search("analysis-1", "authenticate")
 
         self.assertEqual("auth/routes.py", page.results[0].path)
-        self.assertIn("depended on by 1 other matching file", page.results[0].reason)
+        self.assertIn(
+            "depended on by 1 other matching file", page.results[0].reason
+        )
         self.assertEqual(
             list(page.results),
-            sorted(page.results, key=lambda result: (-result.score, result.path.casefold())),
+            sorted(
+                page.results,
+                key=lambda result: (-result.score, result.path.casefold()),
+            ),
         )
 
     def test_ties_are_sorted_by_path(self) -> None:
@@ -152,7 +182,10 @@ class SearchServiceTest(unittest.TestCase):
 
         page = service.search("analysis-1", "auth")
 
-        self.assertEqual(["alpha/auth.py", "zeta/auth.py"], [result.path for result in page.results])
+        self.assertEqual(
+            ["alpha/auth.py", "zeta/auth.py"],
+            [result.path for result in page.results],
+        )
 
     def test_task_roles_and_test_recommendations_preserve_paging(self) -> None:
         documents = [
@@ -220,8 +253,12 @@ class SearchServiceTest(unittest.TestCase):
 
     def test_dependency_cycles_have_deterministic_order(self) -> None:
         documents = [
-            SearchDocument(path="alpha/cycle.py", depended_on_by=("zeta/cycle.py",)),
-            SearchDocument(path="zeta/cycle.py", depended_on_by=("alpha/cycle.py",)),
+            SearchDocument(
+                path="alpha/cycle.py", depended_on_by=("zeta/cycle.py",)
+            ),
+            SearchDocument(
+                path="zeta/cycle.py", depended_on_by=("alpha/cycle.py",)
+            ),
         ]
         service = SearchService(InMemorySearchIndex({"analysis-1": documents}))
 
@@ -229,12 +266,16 @@ class SearchServiceTest(unittest.TestCase):
         second_result = service.search("analysis-1", "cycle")
 
         expected_paths = ["alpha/cycle.py", "zeta/cycle.py"]
-        self.assertEqual(expected_paths, [result.path for result in first_result.results])
+        self.assertEqual(
+            expected_paths, [result.path for result in first_result.results]
+        )
         self.assertEqual(first_result, second_result)
 
     def test_order_reasons_name_files_read_before_and_after(self) -> None:
         documents = [
-            SearchDocument(path="auth/core.py", depended_on_by=("auth/routes.py",)),
+            SearchDocument(
+                path="auth/core.py", depended_on_by=("auth/routes.py",)
+            ),
             SearchDocument(path="auth/routes.py"),
             SearchDocument(path="auth/helpers.py"),
         ]
@@ -244,10 +285,12 @@ class SearchServiceTest(unittest.TestCase):
         reasons = {result.path: result.order_reason for result in page.results}
 
         self.assertEqual(
-            "Comes before auth/routes.py, which imports it.", reasons["auth/core.py"]
+            "Comes before auth/routes.py, which imports it.",
+            reasons["auth/core.py"],
         )
         self.assertEqual(
-            "Comes after auth/core.py, which it imports.", reasons["auth/routes.py"]
+            "Comes after auth/core.py, which it imports.",
+            reasons["auth/routes.py"],
         )
         self.assertEqual(
             "Does not import or get imported by the other results, "
@@ -257,36 +300,57 @@ class SearchServiceTest(unittest.TestCase):
 
     def test_order_reason_explains_a_cycle_break(self) -> None:
         documents = [
-            SearchDocument(path="alpha/cycle.py", depended_on_by=("zeta/cycle.py",)),
-            SearchDocument(path="zeta/cycle.py", depended_on_by=("alpha/cycle.py",)),
+            SearchDocument(
+                path="alpha/cycle.py", depended_on_by=("zeta/cycle.py",)
+            ),
+            SearchDocument(
+                path="zeta/cycle.py", depended_on_by=("alpha/cycle.py",)
+            ),
         ]
         service = SearchService(InMemorySearchIndex({"analysis-1": documents}))
 
         page = service.search("analysis-1", "cycle")
 
         self.assertEqual(
-            "Part of an import cycle with zeta/cycle.py, so it is placed by how "
-            "strongly it matches; comes before zeta/cycle.py, which imports it.",
+            "Part of an import cycle with zeta/cycle.py, so it is placed by "
+            "how strongly it matches; comes before zeta/cycle.py, which "
+            "imports it.",
             page.results[0].order_reason,
         )
         self.assertEqual(
-            "Comes after alpha/cycle.py, which it imports.", page.results[1].order_reason
+            "Comes after alpha/cycle.py, which it imports.",
+            page.results[1].order_reason,
         )
 
-    def test_order_reason_separates_a_file_held_back_by_another_cycle(self) -> None:
+    def test_order_reason_separates_a_file_held_back_by_another_cycle(
+        self,
+    ) -> None:
         # entry imports loop_a; loop_a and loop_b import each other. entry is
-        # the strongest match, so it is placed first without being in the cycle.
+        # the strongest match, so it is placed first without being in the
+        # cycle.
         documents = [
-            SearchDocument(path="pkg/entry_cycle.py", symbols=("cycle_entry",)),
+            SearchDocument(
+                path="pkg/entry_cycle.py",
+                symbols=(
+                    "cycle_entry",
+                )),
             SearchDocument(
                 path="pkg/loop_a.py",
-                symbols=("cycle_a",),
-                depended_on_by=("pkg/entry_cycle.py", "pkg/loop_b.py"),
+                symbols=(
+                    "cycle_a",
+                ),
+                depended_on_by=(
+                    "pkg/entry_cycle.py",
+                    "pkg/loop_b.py"),
             ),
             SearchDocument(
                 path="pkg/loop_b.py",
-                symbols=("cycle_b",),
-                depended_on_by=("pkg/loop_a.py",),
+                symbols=(
+                    "cycle_b",
+                ),
+                depended_on_by=(
+                    "pkg/loop_a.py",
+                ),
             ),
         ]
         service = SearchService(InMemorySearchIndex({"analysis-1": documents}))
@@ -295,8 +359,8 @@ class SearchServiceTest(unittest.TestCase):
 
         self.assertEqual("pkg/entry_cycle.py", page.results[0].path)
         self.assertEqual(
-            "Comes before pkg/loop_a.py, which it imports, because that file is "
-            "held back by an import cycle.",
+            "Comes before pkg/loop_a.py, which it imports, because that file "
+            "is held back by an import cycle.",
             page.results[0].order_reason,
         )
 
@@ -313,7 +377,9 @@ class SearchServiceTest(unittest.TestCase):
         self.assertEqual(0, page.total)
         self.assertFalse(page.has_more)
 
-    def test_semantic_search_finds_a_concept_without_keyword_matches(self) -> None:
+    def test_semantic_search_finds_a_concept_without_keyword_matches(
+        self,
+    ) -> None:
         documents = [
             SearchDocument(
                 path="app/runtime.py",
@@ -329,7 +395,9 @@ class SearchServiceTest(unittest.TestCase):
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
             "app/runtime.py": [("Boots the live web application.", (1.0, 0.0))],
-            "app/logging.py": [("Sets up structured application logs.", (0.0, 1.0))],
+            "app/logging.py": [
+                ("Sets up structured application logs.", (0.0, 1.0))
+            ],
         }
 
         page = SearchService(index, FixedEmbedder()).search(
@@ -461,7 +529,9 @@ class SearchServiceTest(unittest.TestCase):
     def test_keyword_hits_are_fused_with_semantic_candidates(self) -> None:
         documents = [
             SearchDocument(path="app/prod.py", symbols=("production_mode",)),
-            SearchDocument(path="app/runtime.py", docstrings=("Boots live services.",)),
+            SearchDocument(
+                path="app/runtime.py", docstrings=("Boots live services.",)
+            ),
         ]
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
@@ -469,14 +539,19 @@ class SearchServiceTest(unittest.TestCase):
             "app/runtime.py": [("Boots live services.", (1.0, 0.0))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "prod")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "prod"
+        )
 
         self.assertEqual("app/prod.py", page.results[0].path)
-        self.assertEqual({"app/prod.py", "app/runtime.py"}, {
-            result.path for result in page.results
-        })
+        self.assertEqual(
+            {"app/prod.py", "app/runtime.py"},
+            {result.path for result in page.results},
+        )
 
-    def test_keyword_only_and_hybrid_results_use_the_same_score_scale(self) -> None:
+    def test_keyword_only_and_hybrid_results_use_the_same_score_scale(
+        self,
+    ) -> None:
         documents = [
             SearchDocument(path="app/pipeline_a.py"),
             SearchDocument(path="app/pipeline_b.py"),
@@ -486,31 +561,46 @@ class SearchServiceTest(unittest.TestCase):
             "app/pipeline_a.py": [("pipeline", (1.0, 0.0))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "pipeline")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "pipeline"
+        )
 
         assert [result.path for result in page.results] == [
-            "app/pipeline_a.py", "app/pipeline_b.py"
+            "app/pipeline_a.py",
+            "app/pipeline_b.py",
         ]
 
-    def test_strong_topic_entry_precedes_a_weak_semantic_dependency(self) -> None:
+    def test_strong_topic_entry_precedes_a_weak_semantic_dependency(
+        self,
+    ) -> None:
         documents = [
             SearchDocument(path="app/pipeline.py"),
-            SearchDocument(path="app/util.py", depended_on_by=("app/pipeline.py",)),
+            SearchDocument(
+                path="app/util.py", depended_on_by=("app/pipeline.py",)
+            ),
         ]
         index = InMemorySearchIndex({"analysis-1": documents})
         index._embeddings["analysis-1"] = {
             "app/util.py": [("general utility", (1.0, 0.0))],
         }
 
-        page = SearchService(index, FixedEmbedder()).search("analysis-1", "pipeline")
+        page = SearchService(index, FixedEmbedder()).search(
+            "analysis-1", "pipeline"
+        )
 
-        assert [result.path for result in page.results] == ["app/pipeline.py", "app/util.py"]
+        assert [result.path for result in page.results] == [
+            "app/pipeline.py",
+            "app/util.py",
+        ]
         assert "stronger starting point" in page.results[0].order_reason
         assert "which imports it" in page.results[1].order_reason
 
     def test_searches_only_the_requested_analysis_and_paginates(self) -> None:
-        documents = [SearchDocument(path=f"src/auth_{index}.py") for index in range(3)]
-        index = InMemorySearchIndex({"analysis-1": documents, "analysis-2": []})
+        documents = [
+            SearchDocument(path=f"src/auth_{index}.py") for index in range(3)
+        ]
+        index = InMemorySearchIndex(
+            {"analysis-1": documents, "analysis-2": []})
         service = SearchService(index)
 
         first_page = service.search("analysis-1", "auth", limit=2)
@@ -527,13 +617,21 @@ class SearchServiceTest(unittest.TestCase):
         for offset, limit in ((-1, 20), (0, 0), (0, 101)):
             with self.subTest(offset=offset, limit=limit):
                 with self.assertRaises(PaginationValidationError):
-                    self.service.search("analysis-1", "auth", offset=offset, limit=limit)
+                    self.service.search(
+                        "analysis-1", "auth", offset=offset, limit=limit
+                    )
 
     def test_reasons_are_single_line_and_bound_evidence_length(self) -> None:
         long_symbol = "authentication_" + "context_" * 15
         service = SearchService(
             InMemorySearchIndex(
-                {"analysis-1": [SearchDocument(path="src/auth.py", symbols=(long_symbol,))]}
+                {
+                    "analysis-1": [
+                        SearchDocument(
+                            path="src/auth.py", symbols=(long_symbol,)
+                        )
+                    ]
+                }
             )
         )
 

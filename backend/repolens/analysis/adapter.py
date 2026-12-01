@@ -48,7 +48,9 @@ def to_analyzed_file(parsed: ParsedFile) -> AnalyzedFile:
             for imported in parsed.imports
         ),
         comments=tuple(
-            CommentRecord(line=comment.line, text=comment.text, kind=comment.kind)
+            CommentRecord(
+                line=comment.line, text=comment.text, kind=comment.kind
+            )
             for comment in parsed.comments
         ),
         members=tuple(
@@ -64,7 +66,8 @@ def to_analyzed_file(parsed: ParsedFile) -> AnalyzedFile:
     )
 
 
-def to_analyzed_files(analysis: RepositoryAnalysis) -> tuple[AnalyzedFile, ...]:
+def to_analyzed_files(
+        analysis: RepositoryAnalysis) -> tuple[AnalyzedFile, ...]:
     """Convert every analyzed file in a repository analysis."""
     return tuple(to_analyzed_file(parsed) for parsed in analysis.files)
 

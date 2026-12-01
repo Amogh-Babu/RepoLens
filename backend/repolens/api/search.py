@@ -22,10 +22,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class _SearchRoute(APIRoute):
+    """Represent _SearchRoute."""
+
     def get_route_handler(self):
+        """Perform get route handler operations."""
         original_handler = super().get_route_handler()
 
         async def route_handler(request: Request):
+            """Perform route handler operations."""
             try:
                 return await original_handler(request)
             except RequestValidationError:
@@ -40,12 +44,16 @@ class _SearchRoute(APIRoute):
 
 
 class MatchEvidenceResponse(BaseModel):
+    """Represent MatchEvidenceResponse."""
+
     kind: MatchKind
     value: str
     matched_terms: list[str]
 
 
 class RankedFileResponse(BaseModel):
+    """Represent RankedFileResponse."""
+
     path: str
     score: float
     reason: str
@@ -55,6 +63,8 @@ class RankedFileResponse(BaseModel):
 
 
 class SearchPageResponse(BaseModel):
+    """Represent SearchPageResponse."""
+
     results: list[RankedFileResponse]
     total: int
     offset: int
@@ -81,6 +91,7 @@ def create_search_router(search_service: SearchService) -> APIRouter:
         limit: int = Query(default=20, ge=1, le=100),
         intent: SearchIntent | None = None,
     ) -> JSONResponse | dict[str, object]:
+        """Perform search analysis operations."""
         try:
             page = search_service.search(
                 analysis_id, q, offset=offset, limit=limit, intent=intent
@@ -112,7 +123,8 @@ def create_search_router(search_service: SearchService) -> APIRouter:
                 500,
                 "SEARCH_FAILED",
                 "The search could not be completed.",
-                "Retry the search. If the problem continues, re-analyze the repository.",
+                "Retry the search. If the problem continues, re-analyze the "
+                "repository.",
             )
 
         return asdict(page)
@@ -121,7 +133,8 @@ def create_search_router(search_service: SearchService) -> APIRouter:
 
 
 def install_search_api(app: FastAPI, search_service: SearchService) -> None:
-    """Mount search routes without changing other routes' validation behavior."""
+    """Mount search routes without changing other routes' validation
+    behavior."""
     app.include_router(create_search_router(search_service))
 
 

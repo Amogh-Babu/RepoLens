@@ -1,5 +1,10 @@
 from repolens.analysis.python_analyzer import PythonAnalyzer
-from repolens.graph.models import DependencyGraph, GraphEdge, GraphNode, ModuleGroup
+from repolens.graph.models import (
+    DependencyGraph,
+    GraphEdge,
+    GraphNode,
+    ModuleGroup,
+)
 from repolens.onboarding.service import build_overview
 from repolens.search.models import SearchDocument
 
@@ -37,7 +42,9 @@ def test_build_overview_suggests_entry_points_core_files_and_tour() -> None:
     assert overview["entryPoints"][0]["path"] == "app/main.py"
     assert overview["coreFiles"][0]["path"] == "app/core/config.py"
     tour_paths = [step["path"] for step in overview["tour"]]
-    assert tour_paths.index("app/core/config.py") < tour_paths.index("app/main.py")
+    assert tour_paths.index("app/core/config.py") < tour_paths.index(
+        "app/main.py"
+    )
     assert {item["category"] for item in overview["categories"]} == {
         "source",
         "test",
@@ -73,11 +80,13 @@ def test_detects_code_based_entry_points_beyond_filenames() -> None:
     analyzer = PythonAnalyzer()
     factory_parsed = analyzer.analyze(
         "pkg/bootstrap.py",
-        "from fastapi import FastAPI\n\ndef create_app() -> FastAPI:\n    return FastAPI()\n",
+        "from fastapi import FastAPI\n\ndef create_app() -> FastAPI:\n    "
+        "return FastAPI()\n",
     )
     script_parsed = analyzer.analyze(
         "pkg/runner.py",
-        "def run_job() -> None:\n    pass\n\nif __name__ == '__main__':\n    run_job()\n",
+        "def run_job() -> None:\n    pass\n\nif __name__ == '__main__':\n    "
+        "run_job()\n",
     )
     cli_parsed = analyzer.analyze(
         "pkg/commands.py",
@@ -95,7 +104,12 @@ def test_detects_code_based_entry_points_beyond_filenames() -> None:
             ModuleGroup(
                 "pkg",
                 "pkg",
-                ("pkg/bootstrap.py", "pkg/runner.py", "pkg/commands.py", "pkg/models.py"),
+                (
+                    "pkg/bootstrap.py",
+                    "pkg/runner.py",
+                    "pkg/commands.py",
+                    "pkg/models.py",
+                ),
             ),
         ),
         files=(
@@ -131,8 +145,13 @@ def test_detects_code_based_entry_points_beyond_filenames() -> None:
     ]
 
     overview = build_overview(graph, documents)
-    by_path = {item["path"]: item["reason"] for item in overview["entryPoints"]}
-    assert set(by_path) == {"pkg/bootstrap.py", "pkg/runner.py", "pkg/commands.py"}
+    by_path = {item["path"]: item["reason"]
+               for item in overview["entryPoints"]}
+    assert set(by_path) == {
+        "pkg/bootstrap.py",
+        "pkg/runner.py",
+        "pkg/commands.py",
+    }
     assert "factory" in by_path["pkg/bootstrap.py"]
     assert "__main__" in by_path["pkg/runner.py"]
     assert "command-line" in by_path["pkg/commands.py"]

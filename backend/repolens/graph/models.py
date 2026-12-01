@@ -8,7 +8,9 @@ SymbolKind = Literal["function", "class", "variable"]
 ImportKind = Literal["internal", "external", "unresolved"]
 CommentKind = Literal["comment", "docstring"]
 MemberKind = Literal["method", "attribute"]
-AnalysisStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
+AnalysisStatus = Literal[
+    "queued", "running", "completed", "failed", "cancelled"
+]
 AnalysisStage = Literal[
     "resolving",
     "downloading",
@@ -23,7 +25,9 @@ AnalysisStage = Literal[
 # semantic indexing is turned off on this server; "over_budget" the
 # repository needs more chunks than the server's limit; "failed" the model
 # could not load or run. In every case but "complete", search is keyword-only.
-SemanticStatus = Literal["complete", "empty", "disabled", "over_budget", "failed"]
+SemanticStatus = Literal[
+    "complete", "empty", "disabled", "over_budget", "failed"
+]
 
 
 @dataclass(frozen=True)
@@ -138,6 +142,8 @@ class FileEmbeddingRecord:
     text: str
     model: str
     vector: bytes
+
+
 @dataclass(frozen=True)
 class SemanticIndex:
     """The outcome of semantic indexing for one analysis.
@@ -185,10 +191,12 @@ class ModuleGroup:
 
     @property
     def module(self) -> str:
+        """Perform module operations."""
         return self.id
 
     @property
     def files(self) -> tuple[str, ...]:
+        """Perform files operations."""
         return self.file_paths
 
 
@@ -224,6 +232,7 @@ class DependencyGraph:
 
     @property
     def nodes(self) -> tuple[GraphNode, ...]:
+        """Perform nodes operations."""
         return self.files
 
 

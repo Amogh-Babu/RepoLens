@@ -18,7 +18,6 @@ from repolens.ingestion.errors import (
 )
 from repolens.ingestion.models import ArchiveLimits
 
-
 _COPY_CHUNK_BYTES = 64 * 1024
 _WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 _DEFAULT_LIMITS = ArchiveLimits()
@@ -53,9 +52,8 @@ def extract_zip_archive(
         with zipfile.ZipFile(archive_path) as archive:
             members = archive.infolist()
             file_members, directory_names = _plan_extraction(members, limits)
-            return _write_members(
-                archive, file_members, directory_names, destination, limits
-            )
+            return _write_members(archive, file_members, directory_names,
+                                  destination, limits)
     except zipfile.BadZipFile as error:
         raise ArchiveFormatError(
             f"The downloaded archive is not a readable zip file: {error}."
@@ -81,29 +79,21 @@ def _plan_extraction(
     if len(file_paths) > limits.max_file_count:
         raise ArchiveTooLargeError(
             f"The archive contains {len(file_paths)} files, "
-            f"more than the {limits.max_file_count} file limit."
-        )
+            f"more than the {limits.max_file_count} file limit.")
 
     declared_bytes = sum(member.file_size for member, _ in file_paths)
     if declared_bytes > limits.max_extracted_bytes:
         raise ArchiveTooLargeError(
             f"The archive expands to {declared_bytes} bytes, "
-            f"more than the {limits.max_extracted_bytes} byte limit."
-        )
+            f"more than the {limits.max_extracted_bytes} byte limit.")
 
     prefix = _common_top_level_directory(
-        [relative for _, relative in file_paths], directory_paths
-    )
-    planned_files = tuple(
-        (member, _strip_prefix(relative, prefix)) for member, relative in file_paths
-    )
+        [relative for _, relative in file_paths], directory_paths)
+    planned_files = tuple((member, _strip_prefix(relative, prefix))
+                          for member, relative in file_paths)
     planned_directories = tuple(
-        stripped
-        for stripped in (
-            _strip_prefix(relative, prefix) for relative in directory_paths
-        )
-        if stripped
-    )
+        stripped for stripped in (_strip_prefix(relative, prefix)
+                                  for relative in directory_paths) if stripped)
     return planned_files, planned_directories
 
 
@@ -130,7 +120,8 @@ def _safe_relative_path(member: zipfile.ZipInfo) -> PurePosixPath:
     if not name or not name.strip("/"):
         raise UnsafeArchiveError(name, "the entry name is empty")
     if "\\" in name:
-        raise UnsafeArchiveError(name, "Windows path separators are not allowed")
+        raise UnsafeArchiveError(name,
+                                 "Windows path separators are not allowed")
     if name.startswith("/") or _WINDOWS_DRIVE_RE.match(name):
         raise UnsafeArchiveError(name, "absolute paths are not allowed")
     if "\x00" in name:
@@ -167,9 +158,7 @@ def _common_top_level_directory(
     if any(len(path.parts) < 2 for path in file_paths):
         return ""
     top_levels = {path.parts[0] for path in file_paths}
-    top_levels.update(
-        path.parts[0] for path in directory_paths if path.parts
-    )
+    top_levels.update(path.parts[0] for path in directory_paths if path.parts)
     if len(top_levels) != 1:
         return ""
     return top_levels.pop()
@@ -197,9 +186,8 @@ def _write_members(
     resolved_destination = destination.resolve()
 
     for directory_name in directory_names:
-        _resolve_inside(resolved_destination, directory_name).mkdir(
-            parents=True, exist_ok=True
-        )
+        _resolve_inside(resolved_destination,
+                        directory_name).mkdir(parents=True, exist_ok=True)
 
     written_bytes = 0
     extracted: list[str] = []
@@ -212,8 +200,7 @@ def _write_members(
                 if written_bytes > limits.max_extracted_bytes:
                     raise ArchiveTooLargeError(
                         "The archive expands past the "
-                        f"{limits.max_extracted_bytes} byte limit."
-                    )
+                        f"{limits.max_extracted_bytes} byte limit.")
                 sink.write(chunk)
         extracted.append(relative_path)
 
@@ -229,7 +216,7 @@ def _resolve_inside(resolved_destination: Path, relative_path: str) -> Path:
     """
     target = (resolved_destination / relative_path).resolve()
     if target != resolved_destination and not target.is_relative_to(
-        resolved_destination
-    ):
-        raise UnsafeArchiveError(relative_path, "the entry escapes the snapshot")
+            resolved_destination):
+        raise UnsafeArchiveError(relative_path,
+                                 "the entry escapes the snapshot")
     return target

@@ -25,7 +25,6 @@ from repolens.graph.models import (
     FileEmbeddingRecord,
     GraphEdge,
     GraphNode,
-    ImportKind,
     ImportRecord,
     InternalImportDetail,
     ModuleGroup,
@@ -122,7 +121,8 @@ class AnalysisExpiredError(GraphStoreError, AnalysisUnavailableError):
 
 
 class AnalysisNotReadyError(GraphStoreError, AnalysisUnavailableError):
-    """Raised when graph, file, or search queries run before analysis completes."""
+    """Raised when graph, file, or search queries run before analysis
+    completes."""
 
     def __init__(self, analysis_id: str) -> None:
         super().__init__(
@@ -146,7 +146,8 @@ class FileNotFoundInAnalysisError(GraphStoreError):
 
 
 def normalize_repo_url(repo: str) -> str:
-    """Normalize a GitHub repository reference to https://github.com/<owner>/<repo>."""
+    """Normalize a GitHub repository reference to
+        https://github.com/<owner>/<repo>."""
     normalized_repo = repo.strip().rstrip("/")
     if normalized_repo.endswith(".git"):
         normalized_repo = normalized_repo[:-4]
@@ -209,11 +210,15 @@ def _search_document(file: AnalyzedFile) -> SearchDocument:
         symbols=tuple(symbol.name for symbol in file.symbols),
         references=tuple(imported.raw_name for imported in file.imports),
         comments=tuple(
-            comment.text for comment in file.comments if comment.kind == "comment"
+            comment.text
+            for comment in file.comments
+            if comment.kind == "comment"
         ),
         members=tuple(member.qualified_name for member in file.members),
         docstrings=tuple(
-            comment.text for comment in file.comments if comment.kind == "docstring"
+            comment.text
+            for comment in file.comments
+            if comment.kind == "docstring"
         ),
     )
 
@@ -233,7 +238,10 @@ def _locked(
     """Run a store method while holding the store's connection lock."""
 
     @functools.wraps(method)
-    def wrapper(self: "SqliteGraphStore", *args: _P.args, **kwargs: _P.kwargs) -> _R:
+    def wrapper(
+        self: "SqliteGraphStore", *args: _P.args, **kwargs: _P.kwargs
+    ) -> _R:
+        """Perform wrapper operations."""
         with self._lock:
             return method(self, *args, **kwargs)
 
@@ -288,7 +296,9 @@ class SqliteGraphStore:
     ) -> tuple[FileEmbeddingRecord, ...]:
         """Create bounded search vectors for parsed files (see below)."""
         try:
-            return self.build_semantic_index(files, should_continue=should_continue).records
+            return self.build_semantic_index(
+                files, should_continue=should_continue
+            ).records
         except IndexingCancelled:
             return ()
 
@@ -298,7 +308,8 @@ class SqliteGraphStore:
         *,
         should_continue: Callable[[], bool] | None = None,
     ) -> SemanticIndex:
-        """Embed parsed files' chunks a batch at a time, within the chunk budget.
+        """Embed parsed files' chunks a batch at a time, within the chunk\
+        budget.
 
         Semantic search is an extra: if there is no embedder, the repository
         needs more than `max_embedding_chunks` chunks, or the model cannot
@@ -321,7 +332,9 @@ class SqliteGraphStore:
             (file.path, index, text)
             for file in files
             if file.parsed
-            for index, text in enumerate(document_chunks(_search_document(file)))
+            for index, text in enumerate(
+                document_chunks(_search_document(file))
+            )
         ]
         if not chunks:
             return SemanticIndex(status="empty")
@@ -336,18 +349,25 @@ class SqliteGraphStore:
         model_id = self.embedder.model_id
         # The model pads a batch to its longest text, so batches of similar
         # lengths do the least padding.
-        order = sorted(range(len(chunks)), key=lambda index: len(chunks[index][2]))
+        order = sorted(
+            range(len(chunks)), key=lambda index: len(chunks[index][2])
+        )
         packed: list[bytes] = [b""] * len(chunks)
         try:
-            batch_size = getattr(self.embedder, "batch_size", EMBEDDING_GROUP_SIZE)
+            batch_size = getattr(
+                self.embedder, "batch_size", EMBEDDING_GROUP_SIZE
+            )
             for start in range(0, len(order), batch_size):
                 if should_continue is not None and not should_continue():
                     raise IndexingCancelled()
-                batch = order[start : start + batch_size]
-                vectors = self.embedder.embed([chunks[index][2] for index in batch])
+                batch = order[start: start + batch_size]
+                vectors = self.embedder.embed(
+                    [chunks[index][2] for index in batch]
+                )
                 if len(vectors) != len(batch):
                     raise ValueError(
-                        "The embedder returned a different number of vectors than chunks."
+                        "The embedder returned a different number of vectors "
+                        "than chunks."
                     )
                 for index, vector in zip(batch, vectors, strict=True):
                     packed[index] = _pack_vector(vector)
@@ -370,7 +390,9 @@ class SqliteGraphStore:
                     model=model_id,
                     vector=vector,
                 )
-                for (path, chunk_index, text), vector in zip(chunks, packed, strict=True)
+                for (path, chunk_index, text), vector in zip(
+                    chunks, packed, strict=True
+                )
             ),
         )
 
@@ -397,7 +419,8 @@ class SqliteGraphStore:
         semantic_chunks = analysis.semantic_chunks
         if embedding_records is None:
             # Convenient for tests and benchmarks; the pipeline builds the
-            # index first, without holding the lock (see `build_semantic_index`).
+            # index first, without holding the lock (see
+            # `build_semantic_index`).
             if analysis.status == "completed":
                 index = self.build_semantic_index(analysis.files)
                 embedding_records = index.records
@@ -407,7 +430,9 @@ class SqliteGraphStore:
                 embedding_records = ()
         elif semantic_status is None and analysis.status == "completed":
             semantic_status = "complete" if embedding_records else "empty"
-        vectors_by_path: dict[str, list[FileEmbeddingRecord]] = defaultdict(list)
+        vectors_by_path: dict[str, list[FileEmbeddingRecord]] = defaultdict(
+            list
+        )
         for embedding in embedding_records:
             vectors_by_path[embedding.path].append(embedding)
 
@@ -458,7 +483,8 @@ class SqliteGraphStore:
                 cursor = self._conn.execute(
                     """
                     INSERT INTO files (
-                        analysis_id, path, module, parsed, line_count, entry_markers
+                        analysis_id, path, module, parsed, line_count,\
+                        entry_markers
                     ) VALUES (?, ?, ?, ?, ?, ?);
                     """,
                     (
@@ -532,7 +558,8 @@ class SqliteGraphStore:
                     self._conn.executemany(
                         """
                         INSERT INTO imports (
-                            file_id, raw_name, kind, target_file_id, target_package
+                            file_id, raw_name, kind, target_file_id,\
+                            target_package
                         ) VALUES (?, ?, ?, ?, ?);
                         """,
                         import_rows,
@@ -554,7 +581,11 @@ class SqliteGraphStore:
                             )
                             for embedding in file_vectors
                             for chunk_index, text, vector in (
-                                (embedding.chunk_index, embedding.text, embedding.vector),
+                                (
+                                    embedding.chunk_index,
+                                    embedding.text,
+                                    embedding.vector,
+                                ),
                             )
                         ],
                     )
@@ -578,7 +609,8 @@ class SqliteGraphStore:
         return self._conn.execute(
             """
             SELECT * FROM analyses
-            WHERE repo = ? AND sha = ? AND status = 'completed' AND expires_at > ?
+            WHERE repo = ? AND sha = ? AND status = 'completed' AND expires_at\
+            > ?
             ORDER BY created_at DESC
             LIMIT 1;
             """,
@@ -618,7 +650,8 @@ class SqliteGraphStore:
         initial_stage: AnalysisStage = "downloading",
         now: float | None = None,
     ) -> tuple[sqlite3.Row, bool]:
-        """Reuse a completed or in-flight analysis for (repo, sha), or queue one.
+        """Reuse a completed or in-flight analysis for (repo, sha), or queue\
+        one.
 
         Returns `(row, created)` where `created` is True only when a new
         `'queued'` analysis row was inserted.
@@ -631,7 +664,8 @@ class SqliteGraphStore:
             WHERE repo = ? AND sha = ?
               AND status IN ('completed', 'running', 'queued')
               AND expires_at > ?
-            ORDER BY CASE status WHEN 'completed' THEN 0 WHEN 'running' THEN 1 ELSE 2 END,
+            ORDER BY CASE status WHEN 'completed' THEN 0 WHEN 'running' THEN 1\
+            ELSE 2 END,
                      created_at DESC
             LIMIT 1;
             """,
@@ -646,7 +680,9 @@ class SqliteGraphStore:
                         (existing_id,),
                     )
             else:
-                self._waiters[existing_id] = self._waiters.get(existing_id, 1) + 1
+                self._waiters[existing_id] = (
+                    self._waiters.get(existing_id, 1) + 1
+                )
             return existing, False
 
         analysis_id = f"analysis-{uuid.uuid4().hex[:12]}"
@@ -671,7 +707,8 @@ class SqliteGraphStore:
     @_locked
     def cancel_analysis(self, analysis_id: str) -> None:
         """Cancel a queued or running analysis once its last waiter cancels."""
-        row = self._get_valid_analysis_row(analysis_id, require_completed=False)
+        row = self._get_valid_analysis_row(
+            analysis_id, require_completed=False)
         if row["status"] in _ACTIVE_STATUSES:
             remaining = self._waiters.get(analysis_id, 1) - 1
             if remaining > 0:
@@ -680,7 +717,8 @@ class SqliteGraphStore:
             self._waiters.pop(analysis_id, None)
             with self._conn:
                 self._conn.execute(
-                    "UPDATE analyses SET status = 'cancelled', stage = NULL WHERE id = ?;",
+                    "UPDATE analyses SET status = 'cancelled', stage = NULL "
+                    "WHERE id = ?;",
                     (analysis_id,),
                 )
 
@@ -711,7 +749,9 @@ class SqliteGraphStore:
         return row is not None and str(row["status"]) in _ACTIVE_STATUSES
 
     @_locked
-    def fail_analysis(self, analysis_id: str, error: AnalysisErrorRecord) -> bool:
+    def fail_analysis(
+        self, analysis_id: str, error: AnalysisErrorRecord
+    ) -> bool:
         """Mark an active analysis as failed with a structured error.
 
         Returns False, changing nothing, when the analysis is no longer active.
@@ -749,7 +789,8 @@ class SqliteGraphStore:
     @_locked
     def get_analysis(self, analysis_id: str) -> dict[str, object]:
         """Return the Analysis response payload matching GET /analyses/{id}."""
-        row = self._get_valid_analysis_row(analysis_id, require_completed=False)
+        row = self._get_valid_analysis_row(
+            analysis_id, require_completed=False)
         status = str(row["status"])
         summary = (
             {
@@ -764,7 +805,9 @@ class SqliteGraphStore:
             {
                 "code": str(row["error_code"]),
                 "message": str(row["error_message"] or ""),
-                "hint": str(row["error_hint"]) if row["error_hint"] is not None else None,
+                "hint": str(row["error_hint"])
+                if row["error_hint"] is not None
+                else None,
             }
             if status == "failed" and row["error_code"]
             else None
@@ -794,7 +837,8 @@ class SqliteGraphStore:
     @_locked
     def get_summary(self, analysis_id: str) -> dict[str, object]:
         """Return analysis status and summary counts for GET /analyses/{id}."""
-        row = self._get_valid_analysis_row(analysis_id, require_completed=False)
+        row = self._get_valid_analysis_row(
+            analysis_id, require_completed=False)
         payload = self.get_analysis(analysis_id)
         payload["repo"] = str(row["repo"])
         payload["counts"] = {
@@ -878,7 +922,8 @@ class SqliteGraphStore:
 
     @_locked
     def get_file(self, analysis_id: str, path: str) -> FileDetail:
-        """Return detailed metadata, symbols, imports, and importers for one file."""
+        """Return detailed metadata, symbols, imports, and importers
+            for one file."""
         analysis_row = self._get_valid_analysis_row(
             analysis_id, require_completed=True
         )
@@ -975,8 +1020,9 @@ class SqliteGraphStore:
                         )
                     )
                     external_imports.append(
-                        ExternalImportDetail(raw_name=raw_name, package=package)
-                    )
+                        ExternalImportDetail(
+                            raw_name=raw_name,
+                            package=package))
                 else:
                     imports.append(
                         ImportRecord(
@@ -1050,7 +1096,8 @@ class SqliteGraphStore:
         ).fetchall()
 
         def grouped(query: str) -> dict[int, list[str]]:
-            """Run `query` and group its second column by its first (file id)."""
+            """Run `query` and group its second column by its first (file
+                id)."""
             values: dict[int, list[str]] = defaultdict(list)
             for row in self._conn.execute(query, (analysis_id,)):
                 values[int(row[0])].append(str(row[1]))
@@ -1131,11 +1178,16 @@ class SqliteGraphStore:
         entry = self._search_cache_entry(analysis_id)
         vectors = entry.get("vectors")
         if vectors is None:
-            vectors = self._load_chunk_vectors(analysis_id, self.embedder.model_id)
+            vectors = self._load_chunk_vectors(
+                analysis_id, self.embedder.model_id
+            )
             entry["vectors"] = vectors
         return vectors  # type: ignore[return-value]
 
-    def _load_chunk_vectors(self, analysis_id: str, model: str) -> ChunkVectors:
+    def _load_chunk_vectors(
+            self,
+            analysis_id: str,
+            model: str) -> ChunkVectors:
         rows = self._conn.execute(
             """
             SELECT f.path, e.chunk_text, e.vector
@@ -1186,7 +1238,8 @@ class SqliteGraphStore:
         )
 
     def _search_cache_entry(self, analysis_id: str) -> dict[str, object]:
-        """Return the cache entry for a completed analysis, evicting the oldest."""
+        """Return the cache entry for a completed analysis, evicting
+            the oldest."""
         entry = self._search_cache.get(analysis_id)
         if entry is None:
             entry = {}
@@ -1228,7 +1281,9 @@ class SqliteGraphStore:
         best: dict[str, tuple[float, str]] = {}
         expected_bytes = query.size * 4
         while rows := cursor.fetchmany(_VECTOR_FETCH_ROWS):
-            usable = [row for row in rows if len(row["vector"]) == expected_bytes]
+            usable = [
+                row for row in rows if len(row["vector"]) == expected_bytes
+            ]
             if not usable:
                 continue
             matrix = np.frombuffer(
@@ -1236,7 +1291,10 @@ class SqliteGraphStore:
             ).reshape(len(usable), query.size)
             norms = np.linalg.norm(matrix, axis=1)
             scores = np.divide(
-                matrix @ query, norms, out=np.zeros(len(usable)), where=norms > 0
+                matrix @ query,
+                norms,
+                out=np.zeros(len(usable)),
+                where=norms > 0,
             )
             for row, score in zip(usable, scores.tolist(), strict=True):
                 path = str(row["path"])
@@ -1273,7 +1331,8 @@ class SqliteGraphStore:
         file_id = int(file_row["id"])
         lines: dict[tuple[str, str], int] = {}
         for row in self._conn.execute(
-            "SELECT name, line FROM symbols WHERE file_id = ? ORDER BY line ASC;",
+            "SELECT name, line FROM symbols WHERE file_id = ? ORDER BY line "
+            "ASC;",
             (file_id,),
         ).fetchall():
             key = ("symbol", str(row["name"]))
@@ -1281,7 +1340,8 @@ class SqliteGraphStore:
                 lines[key] = int(row["line"])
 
         for row in self._conn.execute(
-            "SELECT owner, name, line FROM members WHERE file_id = ? ORDER BY line ASC;",
+            "SELECT owner, name, line FROM members WHERE file_id = ? ORDER BY "
+            "line ASC;",
             (file_id,),
         ).fetchall():
             key = ("member", f"{row['owner']}.{row['name']}")
@@ -1289,7 +1349,8 @@ class SqliteGraphStore:
                 lines[key] = int(row["line"])
 
         for row in self._conn.execute(
-            "SELECT text, kind, line FROM comments WHERE file_id = ? ORDER BY line ASC;",
+            "SELECT text, kind, line FROM comments WHERE file_id = ? ORDER BY "
+            "line ASC;",
             (file_id,),
         ).fetchall():
             key = (str(row["kind"]), str(row["text"]))
@@ -1318,7 +1379,8 @@ class SqliteGraphStore:
         return self._conn.execute(
             """
             SELECT * FROM ai_summaries
-            WHERE analysis_id = ? AND repo = ? AND commit_sha = ? AND file_path = ?
+            WHERE analysis_id = ? AND repo = ? AND commit_sha = ? AND\
+            file_path = ?
               AND model_id = ? AND prompt_version = ? AND schema_version = ?
               AND expires_at > ?
             ORDER BY created_at DESC
@@ -1345,18 +1407,26 @@ class SqliteGraphStore:
         prompt_version: str,
         schema_version: str,
     ) -> dict[str, str]:
-        """Return `{path: one-line summary}` for every cached summary of an analysis."""
+        """Return `{path: one-line summary}` for every cached summary
+            of an analysis."""
         rows = self._conn.execute(
             """
             SELECT s.file_path, s.summary_json
             FROM ai_summaries s
             JOIN analyses a ON a.id = s.analysis_id
             WHERE s.analysis_id = ? AND s.repo = a.repo AND s.commit_sha = a.sha
-              AND s.model_id = ? AND s.prompt_version = ? AND s.schema_version = ?
+              AND s.model_id = ? AND s.prompt_version = ? AND s.schema_version\
+              = ?
               AND s.expires_at > ?
             ORDER BY s.created_at ASC;
             """,
-            (analysis_id, model_id, prompt_version, schema_version, time.time()),
+            (
+                analysis_id,
+                model_id,
+                prompt_version,
+                schema_version,
+                time.time(),
+            ),
         ).fetchall()
         texts: dict[str, str] = {}
         for row in rows:
@@ -1397,7 +1467,8 @@ class SqliteGraphStore:
                 INSERT INTO ai_summaries (
                     analysis_id, repo, file_path, commit_sha, source_hash,
                     model_id, prompt_version, schema_version, coverage,
-                    inspected_lines, line_count, summary_json, created_at, expires_at
+                    inspected_lines, line_count, summary_json, created_at,\
+                    expires_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (
                     repo, commit_sha, file_path, source_hash,
@@ -1434,9 +1505,17 @@ class SqliteGraphStore:
                 """
                 DELETE FROM ai_summaries
                 WHERE analysis_id = ? AND file_path = ? AND model_id = ?
-                  AND prompt_version = ? AND schema_version = ? AND source_hash != ?;
+                  AND prompt_version = ? AND schema_version = ? AND\
+                  source_hash != ?;
                 """,
-                (analysis_id, path, model_id, prompt_version, schema_version, source_hash),
+                (
+                    analysis_id,
+                    path,
+                    model_id,
+                    prompt_version,
+                    schema_version,
+                    source_hash,
+                ),
             )
         saved = self.get_ai_summary(
             analysis_id,
@@ -1564,11 +1643,13 @@ class SqliteGraphStore:
         """
         with self._conn:
             self._conn.execute(
-                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO NOTHING;",
+                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO "
+                "NOTHING;",
                 (day,),
             )
             cursor = self._conn.execute(
-                "UPDATE ai_usage SET calls = calls + 1 WHERE day = ? AND calls < ?;",
+                "UPDATE ai_usage SET calls = calls + 1 WHERE day = ? AND "
+                "calls < ?;",
                 (day, limit),
             )
         return cursor.rowcount == 1
@@ -1588,13 +1669,16 @@ class SqliteGraphStore:
         unknown = counts.keys() - allowed
         if unknown:
             raise ValueError(f"Unknown AI usage counters: {sorted(unknown)}")
-        updates = {name: max(0, int(value)) for name, value in counts.items() if value}
+        updates = {
+            name: max(0, int(value)) for name, value in counts.items() if value
+        }
         if not updates:
             return
         assignments = ", ".join(f"{name} = {name} + ?" for name in updates)
         with self._conn:
             self._conn.execute(
-                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO NOTHING;",
+                "INSERT INTO ai_usage (day) VALUES (?) ON CONFLICT (day) DO "
+                "NOTHING;",
                 (day,),
             )
             self._conn.execute(
@@ -1604,8 +1688,11 @@ class SqliteGraphStore:
 
     @_locked
     def get_ai_usage(self, day: str) -> dict[str, int]:
-        """Return `day`'s usage counters (all zero when nothing was recorded)."""
-        row = self._conn.execute("SELECT * FROM ai_usage WHERE day = ?;", (day,)).fetchone()
+        """Return `day`'s usage counters (all zero when nothing was
+            recorded)."""
+        row = self._conn.execute(
+            "SELECT * FROM ai_usage WHERE day = ?;", (day,)
+        ).fetchone()
         names = (
             "calls",
             "input_tokens",
@@ -1616,7 +1703,9 @@ class SqliteGraphStore:
             "provider_failures",
             "latency_ms",
         )
-        return {name: int(row[name]) if row is not None else 0 for name in names}
+        return {
+            name: int(row[name]) if row is not None else 0 for name in names
+        }
 
     @_locked
     def evict_expired(self, now: float | None = None) -> int:
@@ -1658,11 +1747,15 @@ def _search_document(file: AnalyzedFile) -> SearchDocument:
         symbols=tuple(symbol.name for symbol in file.symbols),
         references=tuple(imported.raw_name for imported in file.imports),
         comments=tuple(
-            comment.text for comment in file.comments if comment.kind == "comment"
+            comment.text
+            for comment in file.comments
+            if comment.kind == "comment"
         ),
         members=tuple(member.qualified_name for member in file.members),
         docstrings=tuple(
-            comment.text for comment in file.comments if comment.kind == "docstring"
+            comment.text
+            for comment in file.comments
+            if comment.kind == "docstring"
         ),
     )
 

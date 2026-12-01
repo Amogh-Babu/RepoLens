@@ -27,7 +27,9 @@ IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _MAX_PROBLEMS = 12
 # Python's own names (`None`, `len`, `self`...) can be mentioned without
 # appearing in the file.
-PYTHON_WORDS = frozenset(keyword.kwlist) | frozenset(dir(builtins)) | {"self", "cls"}
+PYTHON_WORDS = (
+    frozenset(keyword.kwlist) | frozenset(dir(builtins)) | {"self", "cls"}
+)
 
 
 @dataclass(frozen=True)
@@ -42,10 +44,13 @@ class ValidationResult:
 
     @property
     def ok(self) -> bool:
+        """Perform ok operations."""
         return self.summary is not None and not self.problems
 
 
-def validate_summary(payload: Any, context: CodeSummaryContext) -> ValidationResult:
+def validate_summary(
+    payload: Any, context: CodeSummaryContext
+) -> ValidationResult:
     """Parse `payload` as a `CodeSummary` and check it against `context`.
 
     Problems are short, deterministic descriptions suitable for a repair
@@ -65,12 +70,14 @@ def validate_summary(payload: Any, context: CodeSummaryContext) -> ValidationRes
     problems.extend(_check_code_names(summary, context))
     if context.coverage == "partial" and summary.coverage == "complete":
         problems.append(
-            "coverage is 'complete' but only part of the file was provided; use 'partial'."
+            "coverage is 'complete' but only part of the file was provided; "
+            "use 'partial'."
         )
     if problems:
         return ValidationResult(None, tuple(problems[:_MAX_PROBLEMS]))
 
-    # Coverage is a fact about the request, not a judgment: record the real one.
+    # Coverage is a fact about the request, not a judgment: record the real
+    # one.
     if summary.coverage != context.coverage:
         summary = summary.model_copy(update={"coverage": context.coverage})
     return ValidationResult(summary, ())
@@ -79,17 +86,26 @@ def validate_summary(payload: Any, context: CodeSummaryContext) -> ValidationRes
 def _schema_problems(error: ValidationError) -> tuple[str, ...]:
     problems = []
     for item in error.errors()[:_MAX_PROBLEMS]:
-        location = ".".join(str(part) for part in item.get("loc", ())) or "answer"
+        location = (
+            ".".join(str(part) for part in item.get("loc", ())) or "answer"
+        )
         problems.append(f"{location}: {item.get('msg', 'invalid value')}.")
-    return tuple(problems) or ("The answer did not match the required schema.",)
+    return tuple(problems) or (
+        "The answer did not match the required schema.",)
 
 
 def _inspected(context: CodeSummaryContext, start: int, end: int) -> bool:
-    return any(low <= start and end <= high for low, high in context.inspected_lines)
+    return any(
+        low <= start and end <= high for low, high in context.inspected_lines
+    )
 
 
-def _check_symbols(summary: CodeSummary, context: CodeSummaryContext) -> list[str]:
-    known = {(symbol.name, symbol.kind): symbol.line for symbol in context.symbols}
+def _check_symbols(
+    summary: CodeSummary, context: CodeSummaryContext
+) -> list[str]:
+    known = {
+        (symbol.name, symbol.kind): symbol.line for symbol in context.symbols
+    }
     by_name: dict[str, list[str]] = {}
     for symbol in context.symbols:
         by_name.setdefault(symbol.name, []).append(symbol.kind)
@@ -99,25 +115,31 @@ def _check_symbols(summary: CodeSummary, context: CodeSummaryContext) -> list[st
         if line is None:
             if item.name in by_name:
                 problems.append(
-                    f"keySymbols '{item.name}' is a {'/'.join(by_name[item.name])}, "
+                    f"keySymbols '{item.name}' is a "
+                    f"{'/'.join(by_name[item.name])}, "
                     f"not a {item.kind}."
                 )
             else:
                 problems.append(
-                    f"keySymbols '{item.name}' is not defined in this file's syntax tree."
+                    f"keySymbols '{item.name}' is not defined in this "
+                    "file's syntax tree."
                 )
         elif item.line != line:
             problems.append(
-                f"keySymbols '{item.name}' is defined on line {line}, not line {item.line}."
+                f"keySymbols '{item.name}' is defined on line {line}, "
+                f"not line {item.line}."
             )
         elif not _inspected(context, line, line):
             problems.append(
-                f"keySymbols '{item.name}' (line {line}) is outside the inspected source."
+                f"keySymbols '{item.name}' (line {line}) is outside "
+                "the inspected source."
             )
     return problems
 
 
-def _check_dependencies(summary: CodeSummary, context: CodeSummaryContext) -> list[str]:
+def _check_dependencies(
+    summary: CodeSummary, context: CodeSummaryContext
+) -> list[str]:
     allowed = {
         "imports": set(context.internal_imports),
         "importedBy": set(context.imported_by),
@@ -127,11 +149,16 @@ def _check_dependencies(summary: CodeSummary, context: CodeSummaryContext) -> li
     for item in summary.dependencies:
         key = (item.path, item.relationship)
         if key in seen:
-            problems.append(f"dependencies lists '{item.path}' ({item.relationship}) twice.")
+            problems.append(
+                f"dependencies lists '{item.path}' "
+                f"({item.relationship}) twice."
+            )
             continue
         seen.add(key)
         if item.path not in allowed[item.relationship]:
-            other = "importedBy" if item.relationship == "imports" else "imports"
+            other = (
+                "importedBy" if item.relationship == "imports" else "imports"
+            )
             if item.path in allowed[other]:
                 problems.append(
                     f"dependencies '{item.path}' has relationship '{other}', "
@@ -145,20 +172,33 @@ def _check_dependencies(summary: CodeSummary, context: CodeSummaryContext) -> li
     return problems
 
 
-def _check_ranges(summary: CodeSummary, context: CodeSummaryContext) -> list[str]:
-    cited = [("evidence", item.start_line, item.end_line) for item in summary.evidence]
-    cited += [("sideEffects", item.start_line, item.end_line) for item in summary.side_effects]
+def _check_ranges(
+    summary: CodeSummary, context: CodeSummaryContext
+) -> list[str]:
+    cited = [
+        ("evidence", item.start_line, item.end_line)
+        for item in summary.evidence
+    ]
+    cited += [
+        ("sideEffects", item.start_line, item.end_line)
+        for item in summary.side_effects
+    ]
     problems = []
     for field, start, end in cited:
         if start > end:
-            problems.append(f"{field} range {start}-{end} starts after it ends.")
+            problems.append(
+                f"{field} range {start}-{end} starts after it ends."
+            )
         elif end > context.line_count:
             problems.append(
                 f"{field} range {start}-{end} is past the end of the file "
                 f"({context.line_count} lines)."
             )
         elif not _inspected(context, start, end):
-            problems.append(f"{field} range {start}-{end} cites lines that were not provided.")
+            problems.append(
+                f"{field} range {start}-{end} cites lines "
+                "that were not provided."
+            )
     return problems
 
 
@@ -202,7 +242,6 @@ def _check_multi_method_side_effect_claims(
     return problems
 
 
-
 # Narrow, unambiguous absence claims are not side effects. A semantic
 # verifier cannot prove that arbitrary prose describes code correctly, so
 # avoid treating this rule as a general proof of side-effect accuracy.
@@ -223,7 +262,8 @@ _MAX_SIDE_EFFECT_SPAN = 100
 
 
 def _check_side_effect_claims(summary: CodeSummary) -> list[str]:
-    """Reject explicit non-effects and excessively broad side-effect citations."""
+    """Reject explicit non-effects and excessively broad side-effect
+    citations."""
     problems: list[str] = []
     for item in summary.side_effects:
         if _NO_EFFECT_CLAIM.search(item.description):
@@ -234,14 +274,17 @@ def _check_side_effect_claims(summary: CodeSummary) -> list[str]:
             )
         if item.end_line - item.start_line + 1 > _MAX_SIDE_EFFECT_SPAN:
             problems.append(
-                f"sideEffects range {item.start_line}-{item.end_line} is too broad "
+                f"sideEffects range {item.start_line}-{item.end_line} "
+                "is too broad "
                 "to identify a specific operation. Cite a focused range "
                 "of at most 100 lines."
             )
     return problems
 
 
-def _check_code_names(summary: CodeSummary, context: CodeSummaryContext) -> list[str]:
+def _check_code_names(
+    summary: CodeSummary, context: CodeSummaryContext
+) -> list[str]:
     """Reject backticked code names that appear nowhere in the inspected input.
 
     A name counts as present if each word of it occurs in the inspected
@@ -250,7 +293,11 @@ def _check_code_names(summary: CodeSummary, context: CodeSummaryContext) -> list
     """
     known = {symbol.name for symbol in context.symbols}
     known |= {item.raw_name for item in context.imports}
-    known |= set(context.internal_imports) | set(context.imported_by) | {context.path}
+    known |= (
+        set(context.internal_imports)
+        | set(context.imported_by)
+        | {context.path}
+    )
     source_words = set(IDENTIFIER.findall(context.source)) | PYTHON_WORDS
     for path in known:
         source_words.update(IDENTIFIER.findall(path))
@@ -266,14 +313,20 @@ def _check_code_names(summary: CodeSummary, context: CodeSummaryContext) -> list
             if words and missing:
                 reported.add(name)
                 problems.append(
-                    f"The summary mentions `{name}`, but '{missing[0]}' does not "
+                    f"The summary mentions `{name}`, but '{missing[0]}' "
+                    "does not "
                     "appear in the inspected source."
                 )
     return problems
 
 
 def _prose(summary: CodeSummary) -> list[str]:
-    texts = [summary.summary, summary.purpose, *summary.responsibilities, *summary.uncertainties]
+    texts = [
+        summary.summary,
+        summary.purpose,
+        *summary.responsibilities,
+        *summary.uncertainties,
+    ]
     texts += [item.description for item in summary.key_symbols]
     texts += [item.description for item in summary.dependencies]
     texts += [item.description for item in summary.side_effects]

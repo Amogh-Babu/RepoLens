@@ -28,7 +28,11 @@ import re
 import subprocess
 import sys
 
-from repolens.analysis import AnalysisService, classify_imports, to_analyzed_files
+from repolens.analysis import (
+    AnalysisService,
+    classify_imports,
+    to_analyzed_files,
+)
 from repolens.graph import AnalysisRecord, SqliteGraphStore
 from repolens.search import SearchService
 from repolens.search.embedding import Embedder, FastEmbedEmbedder, HashEmbedder
@@ -116,7 +120,8 @@ class QueryResult:
 
 @dataclass(frozen=True)
 class RepoResult:
-    """Every query result for one repository, with what each system could see."""
+    """Every query result for one repository, with what each system
+    could see."""
 
     repo: RepoQuerySet
     indexed_paths: tuple[str, ...]
@@ -129,6 +134,7 @@ class RepoResult:
 
     @property
     def ideal_precision(self) -> float:
+        """Perform ideal precision operations."""
         return _mean(result.ideal_precision for result in self.results)
 
 
@@ -147,6 +153,7 @@ class Measurement:
 
     @property
     def results(self) -> tuple[QueryResult, ...]:
+        """Perform results operations."""
         return tuple(result for repo in self.repos for result in repo.results)
 
     def precision(self, system: str) -> float:
@@ -155,20 +162,22 @@ class Measurement:
 
     @property
     def ideal_precision(self) -> float:
+        """Perform ideal precision operations."""
         return _mean(result.ideal_precision for result in self.results)
 
 
 def query_terms(query: str) -> tuple[str, ...]:
-    """Split a query into the distinct, case-folded terms every system matches."""
-    return tuple(
-        dict.fromkeys(term.casefold() for term in _TOKEN_PATTERN.findall(query))
-    )
+    """Split a query into the distinct, case-folded terms every
+        system matches."""
+    return tuple(dict.fromkeys(term.casefold()
+                               for term in _TOKEN_PATTERN.findall(query)))
 
 
 def load_query_sets(
     queries_path: Path = QUERIES_PATH,
 ) -> tuple[int, tuple[RepoQuerySet, ...]]:
-    """Read the labeled queries, returning the top-k setting and the repositories."""
+    """Read the labeled queries, returning the top-k setting and
+        the repositories."""
     data = json.loads(queries_path.read_text(encoding="utf-8"))
     repos = tuple(
         RepoQuerySet(
@@ -274,9 +283,8 @@ def grep_matches(paths: Iterable[str], query: str) -> tuple[str, ...]:
     prints. The listing is sorted, and grep preserves its input order.
     """
     terms = query_terms(query)
-    return tuple(
-        path for path in paths if any(term in path.casefold() for term in terms)
-    )
+    return tuple(path for path in paths if any(
+        term in path.casefold() for term in terms))
 
 
 def baseline_top_paths(
@@ -338,7 +346,9 @@ def measure(
                         service, case.query, top_k, include_semantic=True
                     ),
                     GREP: baseline_top_paths(listed, case.query, top_k),
-                    GREP_RANKED: ranked_baseline_top_paths(listed, case.query, top_k),
+                    GREP_RANKED: ranked_baseline_top_paths(
+                        listed, case.query, top_k
+                    ),
                 },
                 top_k=top_k,
             )
@@ -346,7 +356,10 @@ def measure(
         )
         repo_results.append(
             RepoResult(
-                repo=repo, indexed_paths=indexed, listed_paths=listed, results=results
+                repo=repo,
+                indexed_paths=indexed,
+                listed_paths=listed,
+                results=results,
             )
         )
     return Measurement(
@@ -364,7 +377,8 @@ def to_record(measurement: Measurement) -> dict:
         "overall": {
             "queries": len(measurement.results),
             "precision": {
-                system: round(measurement.precision(system), 4) for system in SYSTEMS
+                system: round(measurement.precision(system), 4)
+                for system in SYSTEMS
             },
             "ideal_precision": round(measurement.ideal_precision, 4),
         },
@@ -374,7 +388,8 @@ def to_record(measurement: Measurement) -> dict:
                 "indexed_files": len(repo.indexed_paths),
                 "listed_files": len(repo.listed_paths),
                 "precision": {
-                    system: round(repo.precision(system), 4) for system in SYSTEMS
+                    system: round(repo.precision(system), 4)
+                    for system in SYSTEMS
                 },
                 "ideal_precision": round(repo.ideal_precision, 4),
                 "queries": [
@@ -403,7 +418,9 @@ def load_record(record_path: Path = RECORD_PATH) -> dict:
     return json.loads(record_path.read_text(encoding="utf-8"))
 
 
-def write_record(measurement: Measurement, record_path: Path = RECORD_PATH) -> None:
+def write_record(
+    measurement: Measurement, record_path: Path = RECORD_PATH
+) -> None:
     """Overwrite the recorded measurement with a fresh one."""
     record_path.write_text(
         json.dumps(to_record(measurement), indent=2) + "\n", encoding="utf-8"
@@ -425,38 +442,56 @@ def format_report(measurement: Measurement) -> str:
         rule,
     ]
     for repo in measurement.repos:
-        row = f"{repo.repo.id:<22}{len(repo.results):>8}{len(repo.indexed_paths):>7}"
+        row = (
+            f"{repo.repo.id:<22}{len(repo.results):>8}"
+            f"{len(repo.indexed_paths):>7}"
+        )
         row += "".join(f"{repo.precision(system):>11.3f}" for system in SYSTEMS)
         row += f"{repo.ideal_precision:>8.3f}"
         lines.append(row)
     lines.append(rule)
     overall = f"{'overall':<22}{len(measurement.results):>8}{'':>7}"
-    overall += "".join(f"{measurement.precision(system):>11.3f}" for system in SYSTEMS)
-    overall += f"{measurement.ideal_precision:>8.3f}"
-    lines.extend(
-        [
-            overall,
-            "",
-            "'grep' is the baseline the issue names: a path-order grep of the file",
-            "list. 'grep+rank' is the same matches ordered by matched term count.",
-            "'ideal' is what a perfect ranker would score: most queries have fewer",
-            f"than {k} labeled files, so precision@{k} cannot reach 1.000 here. Every",
-            "system shares that ceiling.",
-            "",
-        ]
+    overall += "".join(
+        f"{measurement.precision(system):>11.3f}" for system in SYSTEMS
     )
+    overall += f"{measurement.ideal_precision:>8.3f}"
+    lines.extend([
+        overall,
+        "",
+        (
+            "'grep' is the baseline the issue names: a path-order grep "
+            "of the file"
+        ),
+        (
+            "list. 'grep+rank' is the same matches ordered by matched "
+            "term count."
+        ),
+        (
+            "'ideal' is what a perfect ranker would score: most queries "
+            "have fewer"
+        ),
+        (
+            f"than {k} labeled files, so precision@{k} cannot reach "
+            "1.000 here. Every"
+        ),
+        "system shares that ceiling.",
+        "",
+    ])
 
     for repo in measurement.repos:
         lines.append(f"{repo.repo.id} ({repo.repo.name})")
         for result in repo.results:
             scores = ", ".join(
-                f"{SYSTEM_LABELS[system]} {result.hits(system)}/{result.ideal_hits}"
+                f"{SYSTEM_LABELS[system]} "
+                f"{result.hits(system)}/{result.ideal_hits}"
                 for system in SYSTEMS
             )
             lines.append(f"  {result.query!r}: {scores}")
             lines.append(f"    {'labeled':<9}: {', '.join(result.relevant)}")
             for system in SYSTEMS:
-                ranking = _render_ranking(result.rankings[system], result.relevant)
+                ranking = _render_ranking(
+                    result.rankings[system], result.relevant
+                )
                 lines.append(f"    {SYSTEM_LABELS[system]:<9}: {ranking}")
         lines.append("")
     return "\n".join(lines)
@@ -466,7 +501,9 @@ def _render_ranking(paths: tuple[str, ...], relevant: tuple[str, ...]) -> str:
     """List returned paths, marking labeled ones '+' and the rest '-'."""
     if not paths:
         return "(no results)"
-    return ", ".join(f"{'+' if path in relevant else '-'}{path}" for path in paths)
+    return ", ".join(
+        f"{'+' if path in relevant else '-'}{path}" for path in paths
+    )
 
 
 def _mean(values: Iterable[float]) -> float:
@@ -475,7 +512,8 @@ def _mean(values: Iterable[float]) -> float:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Print the comparison table, optionally refreshing the recorded results."""
+    """Print the comparison table, optionally refreshing the
+        recorded results."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--write",

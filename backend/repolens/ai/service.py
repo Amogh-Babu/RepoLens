@@ -47,7 +47,11 @@ from repolens.ai.limits import AiGate
 from repolens.ai.models import SCHEMA_VERSION, CodeSummary, CodeSummaryContext
 from repolens.ai.prompts import PROMPT_VERSION
 from repolens.ai.provider import CodeSummaryProvider, OpenAICodeSummaryProvider
-from repolens.ai.source import GitHubRawSourceFetcher, SourceFetcher, validate_repo_path
+from repolens.ai.source import (
+    GitHubRawSourceFetcher,
+    SourceFetcher,
+    validate_repo_path,
+)
 from repolens.ai.validation import validate_summary
 from repolens.analysis import AnalysisService
 from repolens.graph.models import FileDetail
@@ -60,9 +64,9 @@ _LOGGER = logging.getLogger(__name__)
 MAX_ATTEMPTS = 2
 
 PROVIDER_NOTICE = (
-    "Generating a summary sends this file's source code and its static-analysis "
-    "metadata to the configured AI provider ({provider}). Search and the "
-    "dependency map stay local."
+    "Generating a summary sends this file's source code and its "
+    "static-analysis metadata to the configured AI provider ({provider}). "
+    "Search and the dependency map stay local."
 )
 
 
@@ -114,14 +118,20 @@ class CodeSummaryService:
         self._provider = provider
         if self._provider is None and config.active:
             self._provider = OpenAICodeSummaryProvider(config)
-        self._fetcher = fetcher if fetcher is not None else GitHubRawSourceFetcher()
+        self._fetcher = (
+            fetcher if fetcher is not None else GitHubRawSourceFetcher()
+        )
         self._analysis_service = (
-            analysis_service if analysis_service is not None else AnalysisService()
+            analysis_service
+            if analysis_service is not None
+            else AnalysisService()
         )
         self._gate = (
             gate
             if gate is not None
-            else AiGate(store, config, clock=clock, slot_wait_seconds=slot_wait_seconds)
+            else AiGate(
+                store, config, clock=clock, slot_wait_seconds=slot_wait_seconds
+            )
         )
         self._clock = self._gate.clock
         self._slot_wait_seconds = self._gate.slot_wait_seconds
@@ -130,10 +140,12 @@ class CodeSummaryService:
 
     @property
     def config(self) -> AiConfig:
+        """Perform config operations."""
         return self._config
 
     @property
     def store(self) -> SqliteGraphStore:
+        """Perform store operations."""
         return self._store
 
     @property
@@ -164,7 +176,8 @@ class CodeSummaryService:
             "enabled": True,
             "provider": "OpenAI",
             "model": self._config.model,
-            "notice": PROVIDER_NOTICE.format(provider="OpenAI"),
+            "notice": PROVIDER_NOTICE.format(
+                provider="OpenAI"),
             "dailyCallLimit": self._config.daily_call_limit,
             "usage": {
                 "day": day,
@@ -174,16 +187,19 @@ class CodeSummaryService:
                 "cacheHits": usage["cache_hits"],
                 "cacheMisses": usage["cache_misses"],
                 "cacheHitRate": (
-                    round(usage["cache_hits"] / lookups, 4) if lookups else None
-                ),
+                    round(
+                        usage["cache_hits"] /
+                        lookups,
+                        4) if lookups else None),
                 "validationFailures": usage["validation_failures"],
                 "providerFailures": usage["provider_failures"],
                 "averageLatencyMs": (
-                    round(usage["latency_ms"] / usage["calls"]) if usage["calls"] else None
-                ),
+                    round(
+                        usage["latency_ms"] /
+                        usage["calls"]) if usage["calls"] else None),
                 "estimatedCostUsd": self._estimate_cost(
-                    usage["input_tokens"], usage["output_tokens"]
-                ),
+                    usage["input_tokens"],
+                    usage["output_tokens"]),
             },
         }
 
@@ -259,7 +275,9 @@ class CodeSummaryService:
             elapsed = self._clock() - float(row["created_at"])
             cooldown = self._config.regenerate_cooldown_seconds
             if elapsed < cooldown:
-                raise RegenerateCooldownError(max(1, int(cooldown - elapsed + 0.999)))
+                raise RegenerateCooldownError(
+                    max(1, int(cooldown - elapsed + 0.999))
+                )
 
         key = (analysis_id, detail.path)
         ticket: float | None = None
@@ -275,6 +293,7 @@ class CodeSummaryService:
         called_model = False
 
         def note_model_call() -> None:
+            """Perform note model call operations."""
             nonlocal called_model
             called_model = True
 
@@ -300,7 +319,9 @@ class CodeSummaryService:
 
     def _wait_for(self, pending: "Future[dict[str, Any]]") -> dict[str, Any]:
         """Wait for another request's generation of the same file."""
-        limit = (self._config.timeout_seconds + 5.0) * MAX_ATTEMPTS + self._slot_wait_seconds
+        limit = (
+            self._config.timeout_seconds + 5.0
+        ) * MAX_ATTEMPTS + self._slot_wait_seconds
         try:
             return pending.result(timeout=limit)
         except FutureTimeoutError:
@@ -332,14 +353,19 @@ class CodeSummaryService:
     ) -> dict[str, Any]:
         day = _today(self._clock())
         self._store.record_ai_usage(day, cache_misses=1)
-        if self._store.get_ai_usage(day)["calls"] >= self._config.daily_call_limit:
+        if (
+            self._store.get_ai_usage(day)["calls"]
+            >= self._config.daily_call_limit
+        ):
             raise DailyLimitError()
 
         source = self._fetcher.fetch(detail.repo, detail.sha, detail.path)
         try:
             parsed = self._analysis_service.analyze_source(detail.path, source)
         except ValueError:
-            raise SourceRejectedError("Only Python source files can be summarized.") from None
+            raise SourceRejectedError(
+                "Only Python source files can be summarized."
+            ) from None
         context = build_context(
             detail=detail,
             parsed=parsed,
@@ -348,7 +374,9 @@ class CodeSummaryService:
         )
 
         with self._gate.slot():
-            summary = self._call_and_verify(analysis_id, context, day, on_model_call)
+            summary = self._call_and_verify(
+                analysis_id, context, day, on_model_call
+            )
 
         row = self._store.save_ai_summary(
             analysis_id,
@@ -358,12 +386,16 @@ class CodeSummaryService:
             prompt_version=PROMPT_VERSION,
             schema_version=SCHEMA_VERSION,
             coverage=context.coverage,
-            inspected_lines=json.dumps([list(span) for span in context.inspected_lines]),
+            inspected_lines=json.dumps(
+                [list(span) for span in context.inspected_lines]
+            ),
             line_count=context.line_count,
             summary_json=summary.model_dump_json(by_alias=True),
             created_at=self._clock(),
         )
-        return self._payload(detail, row, cached=False, cache_status=cache_status)
+        return self._payload(
+            detail, row, cached=False, cache_status=cache_status
+        )
 
     def _call_and_verify(
         self,
@@ -389,7 +421,8 @@ class CodeSummaryService:
             except (ProviderTimeoutError, ProviderUnavailableError):
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.warning(
-                    "AI summary provider call failed: analysis=%s path=%s attempt=%d",
+                    "AI summary provider call failed: analysis=%s path=%s "
+                    "attempt=%d",
                     analysis_id,
                     context.path,
                     attempt,
@@ -400,7 +433,8 @@ class CodeSummaryService:
             except Exception:
                 self._store.record_ai_usage(day, provider_failures=1)
                 _LOGGER.exception(
-                    "AI summary provider raised unexpectedly: analysis=%s path=%s",
+                    "AI summary provider raised unexpectedly: analysis=%s "
+                    "path=%s",
                     analysis_id,
                     context.path,
                 )
@@ -425,7 +459,9 @@ class CodeSummaryService:
                 usage.input_tokens,
                 usage.output_tokens,
                 latency_ms,
-                self._estimate_cost(usage.input_tokens or 0, usage.output_tokens or 0),
+                self._estimate_cost(
+                    usage.input_tokens or 0, usage.output_tokens or 0
+                ),
                 context.coverage,
                 verdict.ok,
                 len(verdict.problems),
@@ -436,14 +472,18 @@ class CodeSummaryService:
             feedback = verdict.problems
         raise SummaryValidationError(feedback)
 
-    def _estimate_cost(self, input_tokens: int, output_tokens: int) -> float | None:
+    def _estimate_cost(
+        self, input_tokens: int, output_tokens: int
+    ) -> float | None:
         """Estimate USD cost from configured prices; None when none are set."""
         input_price = self._config.input_cost_per_million
         output_price = self._config.output_cost_per_million
         if input_price is None or output_price is None:
             return None
         return round(
-            (input_tokens * input_price + output_tokens * output_price) / 1_000_000, 6
+            (input_tokens * input_price + output_tokens * output_price)
+            / 1_000_000,
+            6,
         )
 
     def _payload(
@@ -459,7 +499,12 @@ class CodeSummaryService:
         blob = build_github_source_url(detail.repo, detail.sha, detail.path)
 
         def link(start: int, end: int) -> str:
-            return f"{blob}#L{start}" if start == end else f"{blob}#L{start}-L{end}"
+            """Perform link operations."""
+            return (
+                f"{blob}#L{start}"
+                if start == end
+                else f"{blob}#L{start}-L{end}"
+            )
 
         for item in summary.get("keySymbols", []):
             item["url"] = link(item["line"], item["line"])

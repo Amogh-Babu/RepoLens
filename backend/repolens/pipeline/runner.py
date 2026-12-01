@@ -26,7 +26,11 @@ from repolens.analysis import (
     to_analysis_counts,
     to_analyzed_files,
 )
-from repolens.graph.models import AnalysisErrorRecord, AnalysisRecord, AnalysisStage
+from repolens.graph.models import (
+    AnalysisErrorRecord,
+    AnalysisRecord,
+    AnalysisStage,
+)
 from repolens.graph.store import IndexingCancelled, SqliteGraphStore
 from repolens.ingestion import (
     GitHubRefResolver,
@@ -35,7 +39,6 @@ from repolens.ingestion import (
     NoPythonFilesError,
     RepoSource,
 )
-
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -79,19 +82,16 @@ class PipelineAnalysisRunner:
         """
         if max_concurrent_analyses < 1:
             raise ValueError("max_concurrent_analyses must be at least 1.")
-        self._resolver = resolver if resolver is not None else GitHubRefResolver()
+        self._resolver = (resolver
+                          if resolver is not None else GitHubRefResolver())
         self._source = source if source is not None else GitHubSource()
-        self._analysis_service = (
-            analysis_service if analysis_service is not None else AnalysisService()
-        )
-        self._executor = (
-            executor
-            if executor is not None
-            else ThreadPoolExecutor(
-                max_workers=max_concurrent_analyses,
-                thread_name_prefix="repolens-analysis",
-            )
-        )
+        self._analysis_service = (analysis_service if analysis_service
+                                  is not None else AnalysisService())
+        self._executor = (executor
+                          if executor is not None else ThreadPoolExecutor(
+                              max_workers=max_concurrent_analyses,
+                              thread_name_prefix="repolens-analysis",
+                          ))
         self._work_root = work_root
 
     def start(
@@ -116,9 +116,8 @@ class PipelineAnalysisRunner:
         )
         analysis_id = str(row["id"])
         if created:
-            self._executor.submit(
-                self.run, store, analysis_id, repo_url, clean_ref, sha
-            )
+            self._executor.submit(self.run, store, analysis_id, repo_url,
+                                  clean_ref, sha)
         return {
             "analysisId": analysis_id,
             "sha": str(row["sha"]),
@@ -139,16 +138,15 @@ class PipelineAnalysisRunner:
         show it. Stops quietly once the analysis has been cancelled.
         """
         work_dir = Path(
-            tempfile.mkdtemp(prefix="repolens-snapshot-", dir=self._work_root)
-        )
+            tempfile.mkdtemp(prefix="repolens-snapshot-", dir=self._work_root))
         try:
             self._run_stages(store, analysis_id, repo_url, ref, sha, work_dir)
         except IngestionError as error:
             store.fail_analysis(
                 analysis_id,
-                AnalysisErrorRecord(
-                    code=error.code, message=error.message, hint=error.hint
-                ),
+                AnalysisErrorRecord(code=error.code,
+                                    message=error.message,
+                                    hint=error.hint),
             )
         except Exception:
             _LOGGER.exception("Analysis %s of %s failed", analysis_id, repo_url)
@@ -171,11 +169,14 @@ class PipelineAnalysisRunner:
         clock = _StageClock(analysis_id)
         if not clock.enter(store, "downloading"):
             return
-        snapshot = self._source.fetch_snapshot(repo_url, sha, work_dir / "snapshot")
+        snapshot = self._source.fetch_snapshot(repo_url, sha,
+                                               work_dir / "snapshot")
 
         if not clock.enter(store, "filtering"):
             return
-        if not any(self._analysis_service.supports(path) for path in snapshot.files):
+        if not any(
+                self._analysis_service.supports(path)
+                for path in snapshot.files):
             raise NoPythonFilesError()
 
         if not clock.enter(store, "parsing"):
@@ -204,8 +205,7 @@ class PipelineAnalysisRunner:
         # Stops between batches if the analysis is cancelled meanwhile.
         try:
             semantic = store.build_semantic_index(
-                files, should_continue=lambda: store.is_active(analysis_id)
-            )
+                files, should_continue=lambda: store.is_active(analysis_id))
         except IndexingCancelled:
             return
 
@@ -223,8 +223,7 @@ class PipelineAnalysisRunner:
                 embeddings=semantic.records,
                 semantic_status=semantic.status,
                 semantic_chunks=semantic.chunk_count,
-            )
-        )
+            ))
         clock.finish(len(files), len(semantic.records))
 
 
@@ -277,11 +276,15 @@ def _remove_snapshot(work_dir: Path) -> None:
     else:  # `onexc` is new in 3.12; `onerror` is deprecated from then on.
         shutil.rmtree(
             work_dir,
-            onerror=lambda function, path, info: _log_cleanup_error(function, path, info[1]),
+            onerror=lambda function, path, info: _log_cleanup_error(
+                function, path, info[1]),
         )
 
 
 def _log_cleanup_error(function: Any, path: str, error: BaseException) -> None:
     _LOGGER.warning(
-        "Could not remove %s during snapshot cleanup: %s", path, error, exc_info=error
+        "Could not remove %s during snapshot cleanup: %s",
+        path,
+        error,
+        exc_info=error,
     )

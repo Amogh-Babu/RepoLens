@@ -29,15 +29,21 @@ SideEffectKind = Literal[
     "database", "filesystem", "network", "subprocess", "environment", "other"
 ]
 
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+ShortText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
 SentenceText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)
 ]
 ParagraphText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)
 ]
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-RepoPath = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+Name = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+RepoPath = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)
+]
 Line = Annotated[int, Field(ge=1)]
 
 
@@ -99,7 +105,9 @@ class CodeSummary(_CamelModel):
 
     summary: SentenceText
     purpose: ParagraphText
-    responsibilities: Annotated[list[SentenceText], Field(min_length=1, max_length=5)]
+    responsibilities: Annotated[
+        list[SentenceText], Field(min_length=1, max_length=5)
+    ]
     key_symbols: Annotated[list[KeySymbol], Field(max_length=12)]
     dependencies: Annotated[list[SummaryDependency], Field(max_length=15)]
     side_effects: Annotated[list[SideEffect], Field(max_length=10)]

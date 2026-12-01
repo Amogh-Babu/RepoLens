@@ -12,9 +12,13 @@ RepoLens does not import, execute, or build code from analyzed repositories.
 
 ## Try RepoLens
 
+### Try now!
+
+**[https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/](https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/)**
+
 ### Run locally with Docker
 
-You need **Docker Desktop** (Windows/macOS) or **Docker Engine with Compose** (Linux). From the repository root, run:
+If you'd prefer to run RepoLens locally, you need **Docker Desktop** (Windows/macOS) or **Docker Engine with Compose** (Linux). From the repository root, run:
 
 ```bash
 docker compose up --build
@@ -37,7 +41,7 @@ See [docs/system-requirements.md](docs/system-requirements.md) and the [User Gui
 
 ### Using RepoLens in the browser
 
-1. Open **http://localhost:8000**.
+1. Open the **[live app](https://repolens.redbush-60009948.canadacentral.azurecontainerapps.io/)** (or **http://localhost:8000** if running locally).
 2. Paste a public Python GitHub repository URL (e.g., `https://github.com/pallets/click`) and optionally a branch, tag, or commit SHA, then click **Analyze**.
 3. Use the **Search Bar** to describe a task in your own words and get a ranked reading list with **Read first**, **Edit here**, and **Tests to run** suggestions.
 4. Click any file on the **Dependency Map** or **File Explorer** to inspect its symbols, imports, and pinned GitHub source link.
@@ -65,7 +69,7 @@ See **[docs/DEVELOPERS.md](docs/DEVELOPERS.md#operational-use-cases)** for compo
 
 ## Develop RepoLens
 
-Running with Docker (`docker compose up --build`) is the preferred way to run RepoLens. For local development, testing (`uv run pytest`, `npm --prefix frontend test`), architecture, and dependency updates, see:
+Running with Docker (`docker compose up --build`) is the preferred way to run RepoLens locally. Changes merged to `main` are automatically built, tested, and deployed to the live app via GitHub Actions (see [docs/DEVELOPERS.md](docs/DEVELOPERS.md#continuous-integration-and-delivery-cicd)). For local development, testing (`uv run pytest`, `npm --prefix frontend test`), architecture, and dependency updates, see:
 
 - **[docs/DEVELOPERS.md](docs/DEVELOPERS.md)** — Architecture, setup, tests, and operational use cases
 - **[backend/README.md](backend/README.md)** — Backend configuration and AI options

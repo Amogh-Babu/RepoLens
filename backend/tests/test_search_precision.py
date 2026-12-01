@@ -1,7 +1,8 @@
 """Reproduce the top-5 search precision measurement (issue #37, Risk 1).
 
 These tests check that labels name files RepoLens indexes, that the grep
-baseline uses the same query terms, and that keyword results remain reproducible.
+baseline uses the same query terms, and that keyword results remain\
+reproducible.
 The recorded BGE measurement is checked for its per-query non-regression gate
 without downloading model weights during tests.
 
@@ -54,7 +55,8 @@ QUERY_IDS = [f"{repo.id}:{case.query}" for repo, case in ALL_QUERIES]
 
 @pytest.fixture(scope="module")
 def measurement() -> Iterator[Measurement]:
-    """Measure once with deterministic embeddings; this never downloads a model."""
+    """Measure once with deterministic embeddings; this never downloads
+    a model."""
     yield measure(embedder=HashEmbedder())
 
 
@@ -77,18 +79,25 @@ def test_every_query_is_distinct_and_labeled() -> None:
         for case in repo.queries:
             assert case.relevant, f"{repo.id}:{case.query} labels no file"
             assert len(set(case.relevant)) == len(case.relevant)
-            assert case.rationale.strip(), f"{repo.id}:{case.query} has no rationale"
+            assert case.rationale.strip(), (
+                f"{repo.id}:{case.query} has no rationale"
+            )
 
 
-@pytest.mark.parametrize("repo", QUERY_SETS, ids=[repo.id for repo in QUERY_SETS])
+@pytest.mark.parametrize(
+    "repo", QUERY_SETS, ids=[repo.id for repo in QUERY_SETS]
+)
 def test_labeled_files_exist_and_are_reachable(repo: RepoQuerySet) -> None:
-    """A label RepoLens cannot index, or grep cannot list, would skew the result."""
+    """A label RepoLens cannot index, or grep cannot list, would
+        skew the result."""
     _, indexed = build_search_service(repo.root)
     listed = list_repository_paths(repo.root)
 
     for case in repo.queries:
         for path in case.relevant:
-            assert (repo.root / path).is_file(), f"{repo.id}:{case.query} -> {path}"
+            assert (repo.root / path).is_file(), (
+                f"{repo.id}:{case.query} -> {path}"
+            )
             assert path in indexed, f"{path} is not in the RepoLens index"
             assert path in listed, f"{path} is not in the grep file list"
 
@@ -96,7 +105,9 @@ def test_labeled_files_exist_and_are_reachable(repo: RepoQuerySet) -> None:
 @pytest.mark.parametrize(
     "query", [case.query for _, case in ALL_QUERIES], ids=QUERY_IDS
 )
-def test_the_baseline_searches_for_the_same_terms_as_repolens(query: str) -> None:
+def test_the_baseline_searches_for_the_same_terms_as_repolens(
+    query: str,
+) -> None:
     """Fairness check: both systems must tokenize a query identically.
 
     `SearchService._parse_query` is private, which is the point -- reading it
@@ -119,7 +130,8 @@ def test_the_file_list_holds_only_the_files_git_tracks(tmp_path: Path) -> None:
     for name in ("tracked.py", "ignored.py", "untracked.py"):
         (tmp_path / name).touch()
     subprocess.run(
-        ("git", "-C", str(tmp_path), "add", ".gitignore", "tracked.py"), check=True
+        ("git", "-C", str(tmp_path), "add", ".gitignore", "tracked.py"),
+        check=True,
     )
 
     assert list_repository_paths(tmp_path) == (".gitignore", "tracked.py")
@@ -157,11 +169,15 @@ def test_the_ranked_grep_baseline_prefers_paths_matching_more_terms() -> None:
     )
 
 
-def test_every_system_returns_at_most_k_results(measurement: Measurement) -> None:
+def test_every_system_returns_at_most_k_results(
+    measurement: Measurement,
+) -> None:
     for result in measurement.results:
         for system in SYSTEMS:
             assert len(result.rankings[system]) <= measurement.top_k
-            assert len(set(result.rankings[system])) == len(result.rankings[system])
+            assert len(set(result.rankings[system])) == len(
+                result.rankings[system]
+            )
 
 
 def test_hits_never_exceed_what_a_perfect_ranker_could_do(
@@ -179,10 +195,14 @@ def test_keyword_measurement_matches_the_recorded_rankings(
     """Keyword results are independent of the model used for the hybrid pass."""
     record = load_record()
     for repo in measurement.repos:
-        recorded_repo = next(item for item in record["repos"] if item["id"] == repo.repo.id)
+        recorded_repo = next(
+            item for item in record["repos"] if item["id"] == repo.repo.id
+        )
         for result in repo.results:
             recorded_result = next(
-                item for item in recorded_repo["queries"] if item["query"] == result.query
+                item
+                for item in recorded_repo["queries"]
+                if item["query"] == result.query
             )
             assert (
                 list(result.rankings[REPOLENS])
@@ -196,7 +216,9 @@ def test_recorded_hybrid_meets_keyword_precision_on_every_query() -> None:
     assert record["embedding_model"] == embedding.FastEmbedEmbedder().model_id
     for repo in record["repos"]:
         for result in repo["queries"]:
-            assert result["hits"][REPOLENS_HYBRID] >= result["hits"][REPOLENS], (
+            assert (
+                result["hits"][REPOLENS_HYBRID] >= result["hits"][REPOLENS]
+            ), (
                 repo["id"],
                 result["query"],
             )

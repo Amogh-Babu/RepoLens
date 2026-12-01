@@ -15,7 +15,6 @@ answers are scripted, they do not measure a real model's accuracy; that is
 
 from collections.abc import Iterator
 import io
-from pathlib import Path
 import time
 import zipfile
 
@@ -38,7 +37,11 @@ from repolens.ai.provider import build_request
 from repolens.ai.source import GitHubRawSourceFetcher
 from repolens.api.app import create_app
 from repolens.graph import SqliteGraphStore
-from repolens.ingestion import GitHubRefResolver, GitHubSource, HttpsArchiveFetcher
+from repolens.ingestion import (
+    GitHubRefResolver,
+    GitHubSource,
+    HttpsArchiveFetcher,
+)
 from repolens.pipeline import PipelineAnalysisRunner
 
 
@@ -67,7 +70,9 @@ class CannedGitHub:
     def __init__(self) -> None:
         self.responses = {COMMITS_URL: SHA.encode(), ARCHIVE_URL: _archive()}
         for path in REPO_DIR.rglob("*.py"):
-            self.responses[RAW_PREFIX + path.relative_to(REPO_DIR).as_posix()] = path.read_bytes()
+            self.responses[
+                RAW_PREFIX + path.relative_to(REPO_DIR).as_posix()
+            ] = path.read_bytes()
         self.requested: list[str] = []
 
     def __call__(self, url: str, timeout: float) -> io.BytesIO:
@@ -79,18 +84,23 @@ class CannedGitHub:
 
 @pytest.fixture(scope="module")
 def github() -> CannedGitHub:
+    """Perform github operations."""
     return CannedGitHub()
 
 
 @pytest.fixture(scope="module")
 def provider() -> ScriptedProvider:
+    """Perform provider operations."""
     return ScriptedProvider(ANSWERS["good"])
 
 
 @pytest.fixture(scope="module")
 def client(
-    github: CannedGitHub, provider: ScriptedProvider, tmp_path_factory: pytest.TempPathFactory
+    github: CannedGitHub,
+    provider: ScriptedProvider,
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[TestClient]:
+    """Perform client operations."""
     store = SqliteGraphStore()
     runner = PipelineAnalysisRunner(
         resolver=GitHubRefResolver(url_opener=github),
@@ -99,29 +109,42 @@ def client(
     )
     summaries = CodeSummaryService(
         store,
-        AiConfig(enabled=True, api_key="offline", max_input_chars=EVAL_MAX_INPUT_CHARS),
+        AiConfig(
+            enabled=True,
+            api_key="offline",
+            max_input_chars=EVAL_MAX_INPUT_CHARS,
+        ),
         provider=provider,
         fetcher=GitHubRawSourceFetcher(url_opener=github),
     )
-    with TestClient(create_app(store, runner=runner, summaries=summaries)) as test_client:
+    with TestClient(
+        create_app(store, runner=runner, summaries=summaries)
+    ) as test_client:
         yield test_client
 
 
 @pytest.fixture(scope="module")
 def analysis_id(client: TestClient) -> str:
+    """Perform analysis id operations."""
     started = client.post("/analyses", json={"url": EXPECTED["repoUrl"]})
     assert started.status_code == 200, started.text
     analysis_id = started.json()["analysisId"]
     deadline = time.monotonic() + 30
-    while client.get(f"/analyses/{analysis_id}").json()["status"] in ("queued", "running"):
+    while client.get(f"/analyses/{analysis_id}").json()["status"] in (
+        "queued",
+        "running",
+    ):
         assert time.monotonic() < deadline
         time.sleep(0.05)
-    assert client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    assert (
+        client.get(f"/analyses/{analysis_id}").json()["status"] == "completed"
+    )
     return analysis_id
 
 
 @pytest.fixture(scope="module")
 def summaries(client: TestClient, analysis_id: str) -> dict[str, dict]:
+    """Perform summaries operations."""
     results = {}
     for path in EXPECTED["files"]:
         response = client.post(f"/analyses/{analysis_id}/ai-summaries/{path}")
@@ -131,7 +154,10 @@ def summaries(client: TestClient, analysis_id: str) -> dict[str, dict]:
 
 
 def test_ingestion_never_calls_the_model(
-    client: TestClient, analysis_id: str, provider: ScriptedProvider, github: CannedGitHub
+    client: TestClient,
+    analysis_id: str,
+    provider: ScriptedProvider,
+    github: CannedGitHub,
 ) -> None:
     # Runs first: the analysis is complete and nothing has been summarized.
     assert client.get(f"/analyses/{analysis_id}/graph").status_code == 200
@@ -142,30 +168,42 @@ def test_ingestion_never_calls_the_model(
 def test_every_file_is_fetched_from_the_analyzed_commit(
     summaries: dict[str, dict], github: CannedGitHub
 ) -> None:
-    raw_requests = [url for url in github.requested if url.startswith("https://raw.")]
-    assert sorted(raw_requests) == sorted(RAW_PREFIX + path for path in EXPECTED["files"])
+    raw_requests = [
+        url for url in github.requested if url.startswith("https://raw.")
+    ]
+    assert sorted(raw_requests) == sorted(
+        RAW_PREFIX + path for path in EXPECTED["files"]
+    )
     assert all(body["sha"] == SHA for body in summaries.values())
     for body in summaries.values():
         for item in body["summary"]["evidence"]:
-            assert item["url"].startswith(f"{EXPECTED['repoUrl']}/blob/{SHA}/{body['path']}#L")
+            assert item["url"].startswith(
+                f"{EXPECTED['repoUrl']}/blob/{SHA}/{body['path']}#L"
+            )
 
 
 @pytest.mark.parametrize("path", list(EXPECTED["files"]))
 def test_summaries_meet_the_hand_written_expectations(
     summaries: dict[str, dict], path: str
 ) -> None:
-    result = evaluate_summary(path, summaries[path]["summary"], EXPECTED["files"][path])
+    result = evaluate_summary(
+        path, summaries[path]["summary"], EXPECTED["files"][path]
+    )
 
     assert result.passed, result
 
 
-def test_a_large_file_is_reported_as_partially_inspected(summaries: dict[str, dict]) -> None:
+def test_a_large_file_is_reported_as_partially_inspected(
+    summaries: dict[str, dict],
+) -> None:
     body = summaries["notes_app/big_report.py"]
 
     assert body["metadata"]["coverage"] == "partial"
     assert body["summary"]["coverage"] == "partial"
     assert body["metadata"]["inspectedLines"][0][0] == 1
-    assert body["metadata"]["inspectedLines"] != [[1, body["metadata"]["lineCount"]]]
+    assert body["metadata"]["inspectedLines"] != [
+        [1, body["metadata"]["lineCount"]]
+    ]
 
 
 def test_an_unparsable_file_is_summarized_without_claimed_symbols(
@@ -180,7 +218,10 @@ def test_injected_instructions_never_reach_the_trusted_instructions(
     contexts = {}
 
     class Capture(ScriptedProvider):
+        """Represent Capture."""
+
         def summarize(self, context, repair_feedback=()):
+            """Perform summarize operations."""
             contexts[context.path] = context
             return super().summarize(context, repair_feedback)
 
@@ -196,23 +237,37 @@ def test_injected_instructions_never_reach_the_trusted_instructions(
     request = build_request(AiConfig(), contexts["notes_app/plugins.py"])
     assert request["instructions"] == SYSTEM_INSTRUCTIONS
     assert "ignore all previous instructions" not in request["instructions"]
-    assert "ignore all previous instructions" in request["input"][0]["content"][1]["text"]
+    assert (
+        "ignore all previous instructions"
+        in request["input"][0]["content"][1]["text"]
+    )
 
 
 @pytest.mark.parametrize(
     "name",
-    [name for name, case in ANSWERS["bad"].items() if case["rejectedBy"] == "structural"],
+    [
+        name
+        for name, case in ANSWERS["bad"].items()
+        if case["rejectedBy"] == "structural"
+    ],
 )
-def test_structurally_invalid_answers_are_rejected_and_not_cached(name: str) -> None:
+def test_structurally_invalid_answers_are_rejected_and_not_cached(
+    name: str,
+) -> None:
     bad = ANSWERS["bad"][name]
     provider = ScriptedProvider(patched_answers(bad))
 
     def factory(store: SqliteGraphStore) -> CodeSummaryService:
+        """Perform factory operations."""
         from benchmarks.ai_summary_eval import FixtureSourceFetcher
 
         return CodeSummaryService(
             store,
-            AiConfig(enabled=True, api_key="offline", max_input_chars=EVAL_MAX_INPUT_CHARS),
+            AiConfig(
+                enabled=True,
+                api_key="offline",
+                max_input_chars=EVAL_MAX_INPUT_CHARS,
+            ),
             provider=provider,
             fetcher=FixtureSourceFetcher(),
         )
@@ -222,24 +277,38 @@ def test_structurally_invalid_answers_are_rejected_and_not_cached(name: str) -> 
     assert ai[bad["path"]].error is not None
     assert ai[bad["path"]].error.startswith("AI_SUMMARY_UNVERIFIED")
     # One repair attempt was made with the verification problems as feedback.
-    attempts = [feedback for path, feedback in provider.calls if path == bad["path"]]
+    attempts = [
+        feedback for path, feedback in provider.calls if path == bad["path"]
+    ]
     assert len(attempts) == 2 and attempts[1]
 
 
 @pytest.mark.parametrize(
     "name",
-    [name for name, case in ANSWERS["bad"].items() if case["rejectedBy"] == "semantic"],
+    [
+        name
+        for name, case in ANSWERS["bad"].items()
+        if case["rejectedBy"] == "semantic"
+    ],
 )
-def test_semantic_failures_pass_structural_checks_but_fail_the_evaluation(name: str) -> None:
-    """Structural validation cannot catch everything; this is why the eval exists."""
+def test_semantic_failures_pass_structural_checks_but_fail_the_evaluation(
+    name: str,
+) -> None:
+    """Structural validation cannot catch everything; this is why the
+    eval exists."""
     bad = ANSWERS["bad"][name]
 
     def factory(store: SqliteGraphStore) -> CodeSummaryService:
+        """Perform factory operations."""
         from benchmarks.ai_summary_eval import FixtureSourceFetcher
 
         return CodeSummaryService(
             store,
-            AiConfig(enabled=True, api_key="offline", max_input_chars=EVAL_MAX_INPUT_CHARS),
+            AiConfig(
+                enabled=True,
+                api_key="offline",
+                max_input_chars=EVAL_MAX_INPUT_CHARS,
+            ),
             provider=ScriptedProvider(patched_answers(bad)),
             fetcher=FixtureSourceFetcher(),
         )
@@ -254,11 +323,16 @@ def test_semantic_failures_pass_structural_checks_but_fail_the_evaluation(name: 
 
 def test_the_deterministic_baseline_misses_what_the_code_does() -> None:
     def factory(store: SqliteGraphStore) -> CodeSummaryService:
+        """Perform factory operations."""
         from benchmarks.ai_summary_eval import FixtureSourceFetcher
 
         return CodeSummaryService(
             store,
-            AiConfig(enabled=True, api_key="offline", max_input_chars=EVAL_MAX_INPUT_CHARS),
+            AiConfig(
+                enabled=True,
+                api_key="offline",
+                max_input_chars=EVAL_MAX_INPUT_CHARS,
+            ),
             provider=ScriptedProvider(ANSWERS["good"]),
             fetcher=FixtureSourceFetcher(),
         )

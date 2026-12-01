@@ -29,6 +29,8 @@ def _fixture_snapshot() -> Snapshot:
             path.relative_to(FIXTURE_ROOT).as_posix()
             for path in FIXTURE_ROOT.rglob("*")
             if path.is_file()
+            and "__pycache__" not in path.parts
+            and path.suffix != ".pyc"
         )
     )
     return Snapshot(
@@ -128,7 +130,9 @@ def test_directory_and_name_rules_ignore_case() -> None:
 
 
 def test_windows_separators_cannot_hide_a_vendored_directory() -> None:
-    exclusion = SourceFileFilter().exclusion_for("app\\node_modules\\dep\\index.js")
+    exclusion = SourceFileFilter().exclusion_for(
+        "app\\node_modules\\dep\\index.js"
+    )
 
     assert exclusion is not None
     assert exclusion.reason == "vendored"
@@ -172,7 +176,8 @@ def test_callers_can_add_their_own_excluded_directories_and_suffixes() -> None:
         extra_excluded_suffixes=(".pb.rs",),
     )
 
-    assert file_filter.exclusion_for("generated_clients/api/client.py") is not None
+    assert (file_filter.exclusion_for(
+        "generated_clients/api/client.py") is not None)
     assert file_filter.exclusion_for("src/schema.pb.rs") is not None
     assert file_filter.exclusion_for("src/schema.rs") is None
 
@@ -190,7 +195,8 @@ def test_requiring_one_oversized_file_raises_a_structured_error() -> None:
     assert error.value.to_dict() == {
         "code": "FILE_TOO_LARGE",
         "message": (
-            "'app/data.py' is 10000 bytes, more than the 2048 byte per-file limit."
+            "'app/data.py' is 10000 bytes, more than the 2048 byte per-file "
+            "limit."
         ),
         "hint": "Large data and generated files are not analyzed.",
     }
@@ -209,7 +215,10 @@ def test_filter_files_reports_analyzable_files_and_every_exclusion() -> None:
     assert report.analyzable_paths == ("app/main.py", "app/helpers.py")
     assert report.analyzable_count == 2
     assert report.analyzable_bytes == 400
-    assert report.excluded_paths == ("vendor/leftpad/leftpad.py", "package-lock.json")
+    assert report.excluded_paths == (
+        "vendor/leftpad/leftpad.py",
+        "package-lock.json",
+    )
     assert report.excluded_count == 2
 
     vendored = report.exclusion_for("vendor/leftpad/leftpad.py")
@@ -295,11 +304,14 @@ def test_filtering_the_fixture_snapshot_keeps_only_its_own_source() -> None:
         "vendor/leftpad/leftpad.py": "vendored",
     }
     assert report.analyzable_bytes == sum(
-        (FIXTURE_ROOT / path).stat().st_size for path in report.analyzable_paths
+        (FIXTURE_ROOT / path).stat().st_size
+        for path in report.analyzable_paths
     )
 
 
-def test_filtering_the_fixture_snapshot_applies_a_lowered_per_file_cap() -> None:
+def test_filtering_the_fixture_snapshot_applies_a_lowered_per_file_cap() -> (
+    None
+):
     file_filter = SourceFileFilter(ArchiveLimits(max_file_bytes=1_024))
 
     report = file_filter.filter_snapshot(_fixture_snapshot())

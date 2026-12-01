@@ -1,4 +1,5 @@
-"""Demo FastAPI server backed by SqliteGraphStore with pre-seeded reference repos.
+"""Demo FastAPI server backed by SqliteGraphStore with pre-seeded reference\
+repos.
 
 Run from the repository root:
     .venv/bin/uvicorn examples.full_api_demo:app --app-dir backend --reload
@@ -88,7 +89,9 @@ def _build_flask_files() -> tuple[AnalyzedFile, ...]:
                 SymbolRecord(name="SECRET_KEY", kind="variable", line=5),
             ),
             imports=(
-                ImportRecord(raw_name="os", kind="external", target_package="os"),
+                ImportRecord(
+                    raw_name="os", kind="external", target_package="os"
+                ),
             ),
             comments=(
                 CommentRecord(
@@ -170,7 +173,9 @@ def _seed_store(store: SqliteGraphStore) -> None:
         (_FIXTURE_ROOT / "search_index.json").read_text(encoding="utf-8")
     )
     ref_to_target = {
-        "app.authentication.service.login_user": "app/authentication/service.py",
+        "app.authentication.service.login_user": (
+            "app/authentication/service.py"
+        ),
         "app.users.repository.find_account": "app/users/repository.py",
     }
     mini_files = tuple(
@@ -203,14 +208,17 @@ def _seed_store(store: SqliteGraphStore) -> None:
             repo="https://github.com/repolens-demo/search-mini-repo",
             sha="0123456789abcdef0123456789abcdef01234567",
             status="completed",
-            counts=AnalysisCounts(analyzed=len(mini_files), excluded=0, unparsed=0),
+            counts=AnalysisCounts(
+                analyzed=len(mini_files), excluded=0, unparsed=0
+            ),
             files=mini_files,
         )
     )
 
 
 class DemoAnalysisRunner:
-    """Runner for local manual testing that immediately populates a completed graph."""
+    """Runner for local manual testing that immediately populates a
+    completed graph."""
 
     def start(
         self,
@@ -218,6 +226,7 @@ class DemoAnalysisRunner:
         repo_url: str,
         ref: str | None,
     ) -> dict[str, Any]:
+        """Perform start operations."""
         clean_ref = ref.strip() if ref and ref.strip() else None
         sha = (
             clean_ref.lower()

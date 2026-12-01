@@ -11,11 +11,14 @@ from repolens.analysis.adapter import to_analyzed_file
 
 
 def _analyze(source: str):
-    return PythonAnalyzer().analyze("pkg/module.py", textwrap.dedent(source).lstrip("\n"))
+    return PythonAnalyzer().analyze(
+        "pkg/module.py", textwrap.dedent(source).lstrip("\n")
+    )
 
 
 def _members(source: str) -> list[tuple[str, str, str, int]]:
-    return [(m.owner, m.name, m.kind, m.line) for m in _analyze(source).members]
+    return [(m.owner, m.name, m.kind, m.line)
+            for m in _analyze(source).members]
 
 
 def _prose(source: str) -> list[tuple[int, str, str]]:
@@ -163,7 +166,10 @@ def test_a_comment_after_code_does_not_join_the_next_block() -> None:
         y = 2
         """
 
-    assert _prose(source) == [(1, "comment", "trailing"), (2, "comment", "leading")]
+    assert _prose(source) == [
+        (1, "comment", "trailing"),
+        (2, "comment", "leading"),
+    ]
 
 
 def test_very_long_prose_is_clipped() -> None:

@@ -1,4 +1,5 @@
-"""Validation tests for graph edges, module groups, and GitHub source links (#43, #35)."""
+"""Validation tests for graph edges, module groups, and GitHub source
+links (#43, #35)."""
 
 from repolens.graph import (
     AnalysisCounts,
@@ -15,8 +16,11 @@ FLASK_AUTH_SHA = "3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f"
 FLASK_AUTH_REPO_URL = "https://github.com/repolens-demo/flask-auth"
 
 
-def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisRecord:
-    """Build the reference Flask auth repository matching frontend/src/api/mock/fixtureRepo.ts."""
+def build_flask_auth_record(
+    analysis_id: str = "flask-auth-ref",
+) -> AnalysisRecord:
+    """Build the reference Flask auth repository matching
+        frontend/src/api/mock/fixtureRepo.ts."""
     return AnalysisRecord(
         analysis_id=analysis_id,
         repo=FLASK_AUTH_REPO_URL,
@@ -30,7 +34,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 symbols=(SymbolRecord(name="main", kind="function", line=9),),
                 imports=(
                     ImportRecord(
-                        raw_name="click", kind="external", target_package="click"
+                        raw_name="click",
+                        kind="external",
+                        target_package="click",
                     ),
                     ImportRecord(
                         raw_name="app",
@@ -53,7 +59,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 ),
                 imports=(
                     ImportRecord(
-                        raw_name="flask", kind="external", target_package="flask"
+                        raw_name="flask",
+                        kind="external",
+                        target_package="flask",
                     ),
                     ImportRecord(
                         raw_name="app.config",
@@ -79,7 +87,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 comments=(
                     CommentRecord(
                         line=7,
-                        text="Application factory: registers the auth blueprint.",
+                        text=(
+                            "Application factory: registers the auth blueprint."
+                        ),
                     ),
                 ),
             ),
@@ -136,7 +146,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 ),
                 imports=(
                     ImportRecord(
-                        raw_name="flask", kind="external", target_package="flask"
+                        raw_name="flask",
+                        kind="external",
+                        target_package="flask",
                     ),
                     ImportRecord(
                         raw_name="app.auth.service",
@@ -167,7 +179,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 ),
                 imports=(
                     ImportRecord(
-                        raw_name="flask", kind="external", target_package="flask"
+                        raw_name="flask",
+                        kind="external",
+                        target_package="flask",
                     ),
                     ImportRecord(
                         raw_name="app.auth.service",
@@ -183,7 +197,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 comments=(
                     CommentRecord(
                         line=10,
-                        text="Login form: checks credentials, then sets a token.",
+                        text=(
+                            "Login form: checks credentials, then sets a token."
+                        ),
                     ),
                 ),
             ),
@@ -235,7 +251,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                     ),
                 ),
                 comments=(
-                    CommentRecord(line=7, text="Signed session tokens for login."),
+                    CommentRecord(
+                        line=7, text="Signed session tokens for login."
+                    ),
                 ),
             ),
             AnalyzedFile(
@@ -249,8 +267,12 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 line_count=47,
                 symbols=(
                     SymbolRecord(name="User", kind="class", line=9),
-                    SymbolRecord(name="hash_password", kind="function", line=30),
-                    SymbolRecord(name="check_password", kind="function", line=38),
+                    SymbolRecord(
+                        name="hash_password", kind="function", line=30
+                    ),
+                    SymbolRecord(
+                        name="check_password", kind="function", line=38
+                    ),
                 ),
                 imports=(
                     ImportRecord(
@@ -274,7 +296,9 @@ def build_flask_auth_record(analysis_id: str = "flask-auth-ref") -> AnalysisReco
                 path="app/utils/strings.py",
                 parsed=True,
                 line_count=12,
-                symbols=(SymbolRecord(name="slugify", kind="function", line=4),),
+                symbols=(
+                    SymbolRecord(name="slugify", kind="function", line=4),
+                ),
                 imports=(
                     ImportRecord(
                         raw_name="re", kind="external", target_package="re"
@@ -412,29 +436,17 @@ def test_validate_source_links_for_files_and_symbols() -> None:
         "app/auth/views.py",
         "tests/test_auth.py",
     )
+    base_url = (
+        f"{FLASK_AUTH_REPO_URL}/blob/{FLASK_AUTH_SHA}/app/auth/service.py"
+    )
     assert [
-        (sym.name, sym.line, sym.source_url) for sym in service_detail.symbols
+        (sym.name, sym.line, sym.source_url)
+        for sym in service_detail.symbols
     ] == [
-        (
-            "authenticate",
-            9,
-            f"{FLASK_AUTH_REPO_URL}/blob/{FLASK_AUTH_SHA}/app/auth/service.py#L9",
-        ),
-        (
-            "login_user",
-            22,
-            f"{FLASK_AUTH_REPO_URL}/blob/{FLASK_AUTH_SHA}/app/auth/service.py#L22",
-        ),
-        (
-            "logout_user",
-            36,
-            f"{FLASK_AUTH_REPO_URL}/blob/{FLASK_AUTH_SHA}/app/auth/service.py#L36",
-        ),
-        (
-            "current_user",
-            44,
-            f"{FLASK_AUTH_REPO_URL}/blob/{FLASK_AUTH_SHA}/app/auth/service.py#L44",
-        ),
+        ("authenticate", 9, f"{base_url}#L9"),
+        ("login_user", 22, f"{base_url}#L22"),
+        ("logout_user", 36, f"{base_url}#L36"),
+        ("current_user", 44, f"{base_url}#L44"),
     ]
 
     broken_detail = store.get_file("flask-auth-ref", "app/utils/broken.py")

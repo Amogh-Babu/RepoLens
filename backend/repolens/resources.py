@@ -37,6 +37,8 @@ class ResourceConfigError(ValueError):
 
 @dataclass(frozen=True)
 class ResourceLimits:
+    """Represent ResourceLimits."""
+
     embeddings_enabled: bool = True
     embedding_threads: int = 2
     embedding_batch_size: int = DEFAULT_BATCH_SIZE
@@ -61,18 +63,26 @@ class ResourceLimits:
         defaults = cls()
         return cls(
             embeddings_enabled=_boolean(
-                environ, "REPOLENS_EMBEDDINGS_ENABLED", defaults.embeddings_enabled
+                environ,
+                "REPOLENS_EMBEDDINGS_ENABLED",
+                defaults.embeddings_enabled,
             ),
             embedding_threads=_positive_alias(
-                environ, "REPOLENS_EMBEDDING_THREADS", "REPOLENS_EMBED_THREADS",
+                environ,
+                "REPOLENS_EMBEDDING_THREADS",
+                "REPOLENS_EMBED_THREADS",
                 min(DEFAULT_MAX_EMBED_THREADS, effective_cpu_count()),
             ),
             embedding_batch_size=_positive_alias(
-                environ, "REPOLENS_EMBEDDING_BATCH_SIZE", "REPOLENS_EMBED_BATCH_SIZE",
+                environ,
+                "REPOLENS_EMBEDDING_BATCH_SIZE",
+                "REPOLENS_EMBED_BATCH_SIZE",
                 defaults.embedding_batch_size,
             ),
             max_embedding_chunks=_positive(
-                environ, "REPOLENS_MAX_EMBEDDING_CHUNKS", defaults.max_embedding_chunks
+                environ,
+                "REPOLENS_MAX_EMBEDDING_CHUNKS",
+                defaults.max_embedding_chunks,
             ),
             max_concurrent_analyses=_positive(
                 environ,

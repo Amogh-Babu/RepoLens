@@ -27,9 +27,11 @@ class StubTypeScriptAnalyzer:
     file_extensions = (".ts",)
 
     def supports(self, path: str) -> bool:
+        """Perform supports operations."""
         return path.endswith(self.file_extensions)
 
     def analyze(self, path: str, source: str) -> ParsedFile:
+        """Perform analyze operations."""
         lines = source.splitlines()
         return ParsedFile(
             path=path,
@@ -73,14 +75,19 @@ def test_default_service_analyzes_python() -> None:
     assert not service.supports("app/main.ts")
 
 
-def test_a_second_language_analyzer_plugs_in_without_changing_the_service() -> None:
+def test_a_second_language_analyzer_plugs_in_without_changing_the_service() -> (
+    None
+):
     service = AnalysisService((PythonAnalyzer(), StubTypeScriptAnalyzer()))
 
     assert service.languages == ("python", "typescript")
-    assert isinstance(service.analyzer_for("web/app.ts"), StubTypeScriptAnalyzer)
+    assert isinstance(
+        service.analyzer_for("web/app.ts"), StubTypeScriptAnalyzer
+    )
     assert isinstance(service.analyzer_for("app/main.py"), PythonAnalyzer)
     assert service.analyzer_for("README.md") is None
-    assert all(isinstance(analyzer, LanguageAnalyzer) for analyzer in service.analyzers)
+    assert all(isinstance(analyzer, LanguageAnalyzer)
+               for analyzer in service.analyzers)
 
     parsed = service.analyze_source(
         "web/app.ts",
@@ -126,7 +133,10 @@ def test_analyze_repository_reports_imports_and_symbols_per_file(
 
     main = analysis.get("app/main.py")
     assert main is not None
-    assert [imported.raw_name for imported in main.imports] == ["os", ".service"]
+    assert [imported.raw_name for imported in main.imports] == [
+        "os",
+        ".service",
+    ]
     assert [symbol.name for symbol in main.symbols] == ["VERSION"]
     assert analysis.get("app/missing.py") is None
 
@@ -173,7 +183,9 @@ def test_unparsable_files_are_reported_without_failing_the_analysis(
     assert analysis.unparsed_count == 1
 
 
-def test_a_file_that_is_not_utf8_is_reported_as_unparsed(tmp_path: Path) -> None:
+def test_a_file_that_is_not_utf8_is_reported_as_unparsed(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "app" / "latin1.py"
     path.parent.mkdir(parents=True)
     path.write_bytes(b"VALUE = '\xff\xfe binary'\n")
@@ -188,7 +200,9 @@ def test_a_file_that_is_not_utf8_is_reported_as_unparsed(tmp_path: Path) -> None
 
 
 def test_an_unreadable_file_is_reported_as_unparsed(tmp_path: Path) -> None:
-    parsed = AnalysisService().analyze_file(tmp_path / "missing.py", "app/missing.py")
+    parsed = AnalysisService().analyze_file(
+        tmp_path / "missing.py", "app/missing.py"
+    )
 
     assert parsed.path == "app/missing.py"
     assert parsed.parsed is False

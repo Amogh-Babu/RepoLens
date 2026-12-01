@@ -1,11 +1,14 @@
 // Runs before every test file. Adds DOM matchers such as toBeInTheDocument().
 import '@testing-library/jest-dom/vitest';
+import {clearAiConsent} from '../utils/aiConsent.ts';
 import {markSeen} from '../utils/seenFlags.ts';
 
 // Start each test with a clean slate, past the first-run tour, so it does
 // not cover the workspace. Tour tests clear the flag themselves.
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  clearAiConsent();
   markSeen('workspace-tour');
 });
 

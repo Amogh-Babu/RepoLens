@@ -6,7 +6,6 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Protocol
 from urllib.parse import urlparse
-import uuid
 
 from fastapi import APIRouter, FastAPI, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -24,13 +23,10 @@ from repolens.ai import (
 )
 from repolens.graph.endpoints import (
     AnalysisIdPath,
-    DependencyGraphResponse,
-    FileDetailResponse,
     cached_json_response,
     create_graph_router,
 )
 from repolens.graph.models import (
-    AnalysisRecord,
     AnalysisStage,
     SemanticStatus,
     AnalysisStatus,
@@ -58,7 +54,9 @@ _LOGGER = logging.getLogger(__name__)
 _GITHUB_PATH_RE = re.compile(r"^/([^/\s]+)/([^/\s]+)/?$")
 _FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 
-FrontendMatchKind = Literal["filename", "symbol", "import", "comment", "semantic"]
+FrontendMatchKind = Literal[
+    "filename", "symbol", "import", "comment", "semantic"
+]
 
 # The contract keeps four match kinds: a method or class attribute is shown
 # as a symbol, and a docstring as a comment.
@@ -84,7 +82,9 @@ def _prose_snippet(text: str, terms: tuple[str, ...]) -> str:
     folded = flattened.casefold()
     hits = [folded.find(term) for term in terms if folded.find(term) >= 0]
     first = min(hits) if hits else 0
-    start = max(0, min(first - _SNIPPET_LENGTH // 3, len(flattened) - _SNIPPET_LENGTH))
+    start = max(
+        0, min(first - _SNIPPET_LENGTH // 3, len(flattened) - _SNIPPET_LENGTH)
+    )
     end = start + _SNIPPET_LENGTH
     excerpt = flattened[start:end].strip()
     prefix = "\u2026" if start > 0 else ""
@@ -93,34 +93,46 @@ def _prose_snippet(text: str, terms: tuple[str, ...]) -> str:
 
 
 class ApiErrorBodyResponse(BaseModel):
+    """Represent ApiErrorBodyResponse."""
+
     code: str
     message: str
     hint: str | None = None
 
 
 class StartAnalysisRequestModel(BaseModel):
+    """Represent StartAnalysisRequestModel."""
+
     url: str
     ref: str | None = None
 
 
 class StartAnalysisResponseModel(BaseModel):
+    """Represent StartAnalysisResponseModel."""
+
     analysisId: str
     sha: str
     status: AnalysisStatus
 
 
 class AnalysisSummaryResponse(BaseModel):
+    """Represent AnalysisSummaryResponse."""
+
     filesAnalyzed: int
     filesExcluded: int
     filesUnparsed: int
 
 
 class SemanticSearchResponse(BaseModel):
+    """Represent SemanticSearchResponse."""
+
     status: SemanticStatus
     chunks: int
 
 
 class AnalysisResponse(BaseModel):
+    """Represent AnalysisResponse."""
+
     analysisId: str
     repoUrl: str
     ref: str | None
@@ -138,6 +150,8 @@ class AnalysisResponse(BaseModel):
 
 
 class SearchMatchResponse(BaseModel):
+    """Represent SearchMatchResponse."""
+
     kind: FrontendMatchKind
     text: str
     line: int | None
@@ -146,6 +160,8 @@ class SearchMatchResponse(BaseModel):
 
 
 class RankedFileContractResponse(BaseModel):
+    """Represent RankedFileContractResponse."""
+
     position: int
     path: str
     score: float
@@ -156,6 +172,8 @@ class RankedFileContractResponse(BaseModel):
 
 
 class SearchContractResponse(BaseModel):
+    """Represent SearchContractResponse."""
+
     query: str
     total: int
     offset: int
@@ -169,14 +187,18 @@ class SearchContractResponse(BaseModel):
 
 
 class OverviewFileResponse(BaseModel):
+    """Represent OverviewFileResponse."""
+
     path: str
     reason: str
     summary: str
     score: float | None = None
-    summarySource: Literal['static', 'ai'] = 'static'
+    summarySource: Literal["static", "ai"] = "static"
 
 
 class OverviewPackageResponse(BaseModel):
+    """Represent OverviewPackageResponse."""
+
     id: str
     name: str
     fileCount: int
@@ -185,18 +207,24 @@ class OverviewPackageResponse(BaseModel):
 
 
 class OverviewArchitectureEdgeResponse(BaseModel):
+    """Represent OverviewArchitectureEdgeResponse."""
+
     source: str
     target: str
     count: int
 
 
 class OverviewLayerResponse(BaseModel):
+    """Represent OverviewLayerResponse."""
+
     depth: int
     name: str
     packages: list[str]
 
 
 class OverviewArchitectureResponse(BaseModel):
+    """Represent OverviewArchitectureResponse."""
+
     packages: list[OverviewPackageResponse]
     edges: list[OverviewArchitectureEdgeResponse]
     layers: list[OverviewLayerResponse]
@@ -204,6 +232,8 @@ class OverviewArchitectureResponse(BaseModel):
 
 
 class OverviewAreaResponse(BaseModel):
+    """Represent OverviewAreaResponse."""
+
     id: str
     name: str
     files: list[str]
@@ -211,11 +241,15 @@ class OverviewAreaResponse(BaseModel):
 
 
 class OverviewCategoryResponse(BaseModel):
+    """Represent OverviewCategoryResponse."""
+
     path: str
     category: str
 
 
 class RepositoryOverviewResponse(BaseModel):
+    """Represent RepositoryOverviewResponse."""
+
     entryPoints: list[OverviewFileResponse]
     coreFiles: list[OverviewFileResponse]
     architecture: OverviewArchitectureResponse
@@ -251,6 +285,7 @@ class DefaultAnalysisRunner:
         repo_url: str,
         ref: str | None,
     ) -> dict[str, Any]:
+        """Perform start operations."""
         clean_ref = ref.strip() if ref and ref.strip() else None
         if clean_ref and _FULL_SHA_RE.match(clean_ref):
             sha = clean_ref.lower()
@@ -298,7 +333,8 @@ def validate_github_repo_url(raw_url: str) -> str:
         raise GraphStoreError(
             code="UNSUPPORTED_HOST",
             message="Only GitHub repositories are supported.",
-            hint="Use a public GitHub repository URL: https://github.com/<owner>/<repo>.",
+            hint="Use a public GitHub repository URL: "
+                 "https://github.com/<owner>/<repo>.",
             status_code=400,
         )
 
@@ -320,12 +356,15 @@ def validate_github_repo_url(raw_url: str) -> str:
 
 
 class _ContractRoute(APIRoute):
-    """Route class that converts FastAPI request validation errors into {code, message, hint}."""
+    """Route class that converts FastAPI request validation errors into
+    {code, message, hint}."""
 
     def get_route_handler(self):
+        """Perform get route handler operations."""
         original_handler = super().get_route_handler()
 
         async def route_handler(request: Request):
+            """Perform route handler operations."""
             try:
                 return await original_handler(request)
             except RequestValidationError as exc:
@@ -336,7 +375,8 @@ class _ContractRoute(APIRoute):
                         422,
                         "INVALID_REQUEST",
                         "The search request contains invalid parameters.",
-                        "Use a non-negative offset and a limit between 1 and 100.",
+                        "Use a non-negative offset and a limit between 1 and "
+                        "100.",
                     )
                 return _error_response(
                     400,
@@ -373,7 +413,8 @@ def _analysis_id_not_found() -> JSONResponse:
 async def _contract_validation_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """Give routes outside `_ContractRoute` the same `{code, message, hint}` errors."""
+    """Give routes outside `_ContractRoute` the same `{code,
+        message, hint}` errors."""
     if _is_analysis_id_error(exc):
         return _analysis_id_not_found()
     return _error_response(
@@ -389,7 +430,8 @@ def create_analysis_router(
     runner: AnalysisRunner | None = None,
     summaries: CodeSummaryService | None = None,
 ) -> APIRouter:
-    """Create routes for starting, polling, cancelling, and searching analyses."""
+    """Create routes for starting, polling, cancelling, and
+        searching analyses."""
     active_runner = runner or DefaultAnalysisRunner()
     search_service = SearchService(store)
     overview_service = OverviewService(store)
@@ -403,6 +445,7 @@ def create_analysis_router(
     def start_analysis(payload: StartAnalysisRequestModel) -> Any:
         # Analyses are only added here, so evicting first keeps the store to
         # about a day of analyses without a background sweep.
+        """Perform start analysis operations."""
         store.evict_expired()
         try:
             repo_url = validate_github_repo_url(payload.url)
@@ -419,6 +462,7 @@ def create_analysis_router(
         summary="Get the status, stage, and summary of an analysis",
     )
     def get_analysis(analysis_id: AnalysisIdPath) -> Any:
+        """Perform get analysis operations."""
         try:
             return store.get_analysis(analysis_id)
         except GraphStoreError as exc:
@@ -433,6 +477,7 @@ def create_analysis_router(
         summary="Cancel a queued or running analysis",
     )
     def cancel_analysis(analysis_id: AnalysisIdPath) -> Response:
+        """Perform cancel analysis operations."""
         try:
             store.cancel_analysis(analysis_id)
             return Response(status_code=204)
@@ -445,7 +490,9 @@ def create_analysis_router(
     @router.get(
         "/analyses/{analysis_id}/search",
         response_model=SearchContractResponse,
-        summary="Search an analyzed repository and return a ranked reading list",
+        summary=(
+            "Search an analyzed repository and return a ranked reading list"
+        ),
     )
     def search_analysis(
         analysis_id: AnalysisIdPath,
@@ -454,6 +501,7 @@ def create_analysis_router(
         limit: int = Query(default=20, ge=1, le=100),
         intent: SearchIntent | None = None,
     ) -> Any:
+        """Perform search analysis operations."""
         try:
             page = search_service.search(
                 analysis_id, q, offset=offset, limit=limit, intent=intent
@@ -490,7 +538,8 @@ def create_analysis_router(
                 500,
                 "SEARCH_FAILED",
                 "The search could not be completed.",
-                "Retry the search. If the problem continues, re-analyze the repository.",
+                "Retry the search. If the problem continues, re-analyze the "
+                "repository.",
             )
 
         results: list[dict[str, Any]] = []
@@ -544,18 +593,24 @@ def create_analysis_router(
         summary="Get an onboarding overview for an analyzed repository",
     )
     def get_overview(analysis_id: AnalysisIdPath, request: Request) -> Any:
+        """Perform get overview operations."""
         try:
             payload = overview_service.get_overview(analysis_id)
             if summaries is not None and summaries.active:
-                _apply_cached_summaries(payload, summaries.cached_summary_texts(analysis_id))
+                _apply_cached_summaries(
+                    payload, summaries.cached_summary_texts(analysis_id)
+                )
         except GraphStoreError as exc:
             return JSONResponse(
                 status_code=exc.status_code,
                 content=exc.to_dict(),
             )
         return cached_json_response(
-            request, payload, f"{analysis_id}-overview",
-            cache_control="private, no-cache" if summaries is not None and summaries.active
+            request,
+            payload,
+            f"{analysis_id}-overview",
+            cache_control="private, no-cache"
+            if summaries is not None and summaries.active
             else "private, immutable",
         )
 
@@ -565,18 +620,21 @@ def create_analysis_router(
 def _apply_cached_summaries(
     overview: dict[str, Any], cached: Mapping[str, str]
 ) -> None:
-    """Overlay verified, already-cached AI text without triggering model calls."""
-    for collection in ('entryPoints', 'coreFiles', 'tour'):
+    """Overlay verified, already-cached AI text without triggering
+        model calls."""
+    for collection in ("entryPoints", "coreFiles", "tour"):
         for item in overview.get(collection, []):
-            text = cached.get(item['path'])
+            text = cached.get(item["path"])
             if text:
-                item['summary'] = text
-                item['summarySource'] = 'ai'
+                item["summary"] = text
+                item["summarySource"] = "ai"
             else:
-                item['summarySource'] = 'static'
+                item["summarySource"] = "static"
 
 
 class HealthResponse(BaseModel):
+    """Represent HealthResponse."""
+
     status: Literal["ok"]
 
 
@@ -590,6 +648,7 @@ def create_health_router(store: SqliteGraphStore) -> APIRouter:
         summary="Report that the API and its graph store are up",
     )
     def health() -> Any:
+        """Perform health operations."""
         try:
             store.check_health()
         except Exception:
@@ -636,7 +695,8 @@ def create_app(
     application = FastAPI(
         title="RepoLens API",
         version="0.1.0",
-        description="Architectural discovery and feature search API for Python repositories.",
+        description="Architectural discovery and feature search API for "
+                    "Python repositories.",
     )
     if cors_origins:
         application.add_middleware(
@@ -646,11 +706,19 @@ def create_app(
             allow_headers=["*"],
         )
 
-    application.add_exception_handler(RequestValidationError, _contract_validation_handler)
+    application.add_exception_handler(
+        RequestValidationError, _contract_validation_handler
+    )
     application.state.store = graph_store
     application.include_router(create_health_router(graph_store))
-    application.include_router(create_analysis_router(graph_store, runner=runner, summaries=summary_service))
-    application.include_router(create_ai_router(summary_service, search_overviews))
+    application.include_router(
+        create_analysis_router(
+            graph_store, runner=runner, summaries=summary_service
+        )
+    )
+    application.include_router(
+        create_ai_router(summary_service, search_overviews)
+    )
     application.include_router(create_graph_router(graph_store))
 
     return application

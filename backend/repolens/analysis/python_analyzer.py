@@ -36,7 +36,9 @@ _DIRECTIVE_COMMENT = re.compile(
     re.IGNORECASE,
 )
 
-_DocumentedNode = ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+_DocumentedNode = (
+    ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+)
 
 
 class PythonAnalyzer:
@@ -77,7 +79,9 @@ class PythonAnalyzer:
             imports=_extract_imports(tree),
             symbols=_extract_top_level_symbols(tree),
             members=_extract_members(tree),
-            comments=_in_line_order(_extract_docstrings(tree), _extract_comments(source)),
+            comments=_in_line_order(
+                _extract_docstrings(tree), _extract_comments(source)
+            ),
             entry_markers=_extract_entry_markers(tree),
         )
 
@@ -127,7 +131,10 @@ def _extract_imports(tree: ast.Module) -> tuple[ParsedImport, ...]:
             )
 
     return tuple(
-        sorted(merged.values(), key=lambda imported: (imported.line, imported.raw_name))
+        sorted(
+            merged.values(),
+            key=lambda imported: (imported.line, imported.raw_name),
+        )
     )
 
 
@@ -135,14 +142,17 @@ def _merge_import(
     merged: dict[tuple[ImportForm, int, str | None], ParsedImport],
     imported: ParsedImport,
 ) -> None:
-    """Add `imported` to `merged`, combining it with the same module reference."""
+    """Add `imported` to `merged`, combining it with the same module
+    reference."""
     key = (imported.form, imported.level, imported.module)
     existing = merged.get(key)
     if existing is None:
         merged[key] = imported
         return
 
-    extra = tuple(name for name in imported.symbols if name not in existing.symbols)
+    extra = tuple(
+        name for name in imported.symbols if name not in existing.symbols
+    )
     merged[key] = ParsedImport(
         module=existing.module,
         form=existing.form,
@@ -167,6 +177,7 @@ def _extract_top_level_symbols(tree: ast.Module) -> tuple[ParsedSymbol, ...]:
     seen: set[tuple[str, SymbolKind]] = set()
 
     def add(name: str, kind: SymbolKind, line: int) -> None:
+        """Perform add operations."""
         if (name, kind) in seen:
             return
         seen.add((name, kind))
@@ -257,10 +268,13 @@ def _class_members(cls: ast.ClassDef) -> list[ParsedMember]:
     seen: set[str] = set()
 
     def add(name: str, kind: MemberKind, line: int) -> None:
+        """Perform add operations."""
         if name in seen:
             return
         seen.add(name)
-        members.append(ParsedMember(owner=cls.name, name=name, kind=kind, line=line))
+        members.append(
+            ParsedMember(owner=cls.name, name=name, kind=kind, line=line)
+        )
 
     methods: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     for statement in _module_scope_statements(cls.body):
@@ -319,6 +333,7 @@ def _extract_docstrings(tree: ast.Module) -> list[ParsedComment]:
     docstrings: list[ParsedComment] = []
 
     def add(node: _DocumentedNode) -> None:
+        """Perform add operations."""
         text = ast.get_docstring(node, clean=True)
         if text and text.strip():
             docstrings.append(
@@ -336,7 +351,9 @@ def _extract_docstrings(tree: ast.Module) -> list[ParsedComment]:
         elif isinstance(node, ast.ClassDef):
             add(node)
             for statement in _module_scope_statements(node.body):
-                if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if isinstance(
+                    statement, (ast.FunctionDef, ast.AsyncFunctionDef)
+                ):
                     add(statement)
     return docstrings
 
@@ -357,8 +374,11 @@ def _extract_comments(source: str) -> list[ParsedComment]:
     block_start = block_end = 0
 
     def flush() -> None:
+        """Perform flush operations."""
         if block:
-            comments.append(ParsedComment(line=block_start, text=_clip(" ".join(block))))
+            comments.append(
+                ParsedComment(line=block_start, text=_clip(" ".join(block)))
+            )
             block.clear()
 
     try:
@@ -389,7 +409,9 @@ def _extract_comments(source: str) -> list[ParsedComment]:
 def _in_line_order(*groups: list[ParsedComment]) -> tuple[ParsedComment, ...]:
     """Return every comment block and docstring sorted by line."""
     merged = [comment for group in groups for comment in group]
-    return tuple(sorted(merged, key=lambda comment: (comment.line, comment.kind)))
+    return tuple(
+        sorted(merged, key=lambda comment: (comment.line, comment.kind))
+    )
 
 
 def _clip(text: str) -> str:
@@ -440,6 +462,7 @@ def _extract_entry_markers(tree: ast.Module) -> tuple[str, ...]:
     markers: list[str] = []
 
     def add(marker: str) -> None:
+        """Perform add operations."""
         if marker not in markers:
             markers.append(marker)
 
@@ -471,7 +494,11 @@ def _extract_entry_markers(tree: ast.Module) -> tuple[str, ...]:
 
 def _is_main_guard(test: ast.expr) -> bool:
     """Return whether `test` is `__name__ == '__main__'`."""
-    if not isinstance(test, ast.Compare) or len(test.ops) != 1 or len(test.comparators) != 1:
+    if (
+        not isinstance(test, ast.Compare)
+        or len(test.ops) != 1
+        or len(test.comparators) != 1
+    ):
         return False
     if not isinstance(test.ops[0], ast.Eq):
         return False
@@ -490,7 +517,8 @@ def _is_main_guard(test: ast.expr) -> bool:
 
 
 def _call_or_attr_name(node: ast.expr) -> str:
-    """Return the trailing identifier of a Name, Attribute, or Call expression."""
+    """Return the trailing identifier of a Name, Attribute, or
+        Call expression."""
     target = node.func if isinstance(node, ast.Call) else node
     if isinstance(target, ast.Name):
         return target.id

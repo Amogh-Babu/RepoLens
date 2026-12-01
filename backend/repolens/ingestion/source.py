@@ -27,9 +27,9 @@ class GitHubSource:
     """Download and extract public GitHub repository snapshots by commit SHA."""
 
     def __init__(
-        self,
-        fetcher: ArchiveFetcher | None = None,
-        limits: ArchiveLimits = ArchiveLimits(),
+            self,
+            fetcher: ArchiveFetcher | None = None,
+            limits: ArchiveLimits = ArchiveLimits(),
     ) -> None:
         """Initialize the source.
 
@@ -38,13 +38,11 @@ class GitHubSource:
           limits: Size and timeout caps for downloads and extraction.
         """
         self._limits = limits
-        self._fetcher = (
-            fetcher if fetcher is not None else HttpsArchiveFetcher(limits=limits)
-        )
+        self._fetcher = (fetcher if fetcher is not None else
+                         HttpsArchiveFetcher(limits=limits))
 
-    def fetch_snapshot(
-        self, repo_url: str, sha: str, destination: Path
-    ) -> Snapshot:
+    def fetch_snapshot(self, repo_url: str, sha: str,
+                       destination: Path) -> Snapshot:
         """Download the repository at one commit and extract it to disk.
 
         Args:
@@ -94,7 +92,8 @@ class GitHubSource:
         if destination.exists() and any(destination.iterdir()):
             raise DestinationNotEmptyError(str(destination))
 
-    def _discard_snapshot(self, destination: Path, destination_existed: bool) -> None:
+    def _discard_snapshot(self, destination: Path,
+                          destination_existed: bool) -> None:
         """Remove a partial snapshot so no caller sees incomplete files."""
         if not destination.exists():
             return

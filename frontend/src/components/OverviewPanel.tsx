@@ -103,7 +103,12 @@ export function OverviewPanel({
         empty="No conventional entry point found."
       >
         {overview.entryPoints.map(file => (
-          <OverviewFileButton key={file.path} file={file} onSelect={openFile} />
+          <OverviewFileButton
+            key={file.path}
+            file={file}
+            showSummary={false}
+            onSelect={openFile}
+          />
         ))}
       </OverviewCollapse>
 

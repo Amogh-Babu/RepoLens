@@ -24,7 +24,13 @@ from repolens.search.embedding import (
     cosine_similarity,
 )
 
-from test_pipeline_runner import REPO_URL, SHA, FakeResolver, FakeSource, ManualExecutor
+from test_pipeline_runner import (
+    REPO_URL,
+    SHA,
+    FakeResolver,
+    FakeSource,
+    ManualExecutor,
+)
 
 
 class RecordingEmbedder:
@@ -37,9 +43,11 @@ class RecordingEmbedder:
 
     @property
     def model_id(self) -> str:
+        """Perform model id operations."""
         return self._inner.model_id
 
     def embed(self, texts):
+        """Perform embed operations."""
         if self._before_call is not None:
             self._before_call(len(self.calls))
         self.calls.append(list(texts))
@@ -52,7 +60,9 @@ def _files(count: int, symbols_per_file: int = 1) -> tuple[AnalyzedFile, ...]:
             path=f"pkg/module_{index}.py",
             parsed=True,
             symbols=tuple(
-                SymbolRecord(name=f"function_{index}_{symbol}", kind="function", line=1)
+                SymbolRecord(
+                    name=f"function_{index}_{symbol}", kind="function", line=1
+                )
                 for symbol in range(symbols_per_file)
             ),
         )
@@ -66,15 +76,20 @@ def test_fastembed_model_is_loaded_with_bounded_threads_and_batches(
     created: dict = {}
 
     class FakeTextEmbedding:
+        """Represent FakeTextEmbedding."""
+
         def __init__(self, **kwargs) -> None:
             created.update(kwargs)
 
         def embed(self, texts, batch_size=256):
+            """Perform embed operations."""
             created["batch_size"] = batch_size
             return [np.ones(4, dtype=np.float32) for _ in texts]
 
     monkeypatch.setitem(
-        sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
+        sys.modules,
+        "fastembed",
+        types.SimpleNamespace(TextEmbedding=FakeTextEmbedding),
     )
     embedder = FastEmbedEmbedder(batch_size=8, threads=2)
 
@@ -113,7 +128,9 @@ def test_indexing_stops_between_groups_when_told_to(monkeypatch) -> None:
     store = SqliteGraphStore(embedder=embedder)
     answers = iter([True, False])
 
-    records = store.build_embeddings(_files(6), should_continue=lambda: next(answers))
+    records = store.build_embeddings(
+        _files(6), should_continue=lambda: next(answers)
+    )
 
     assert records == ()
     assert len(embedder.calls) == 1
@@ -126,6 +143,7 @@ def test_cancelling_during_indexing_stops_the_model(
     store_holder: dict = {}
 
     def cancel_on_first_call(call_index: int) -> None:
+        """Perform cancel on first call operations."""
         if call_index == 0:
             store = store_holder["store"]
             store.cancel_analysis(store_holder["analysis_id"])
@@ -151,16 +169,22 @@ def test_cancelling_during_indexing_stops_the_model(
 
 
 def test_runner_runs_one_analysis_at_a_time_by_default() -> None:
-    runner = PipelineAnalysisRunner(resolver=FakeResolver(), source=FakeSource())
+    runner = PipelineAnalysisRunner(
+        resolver=FakeResolver(), source=FakeSource()
+    )
 
-    assert runner._executor._max_workers == 1  # pylint: disable=protected-access
+    assert runner._executor._max_workers == 1
+    # pylint: disable=protected-access
 
 
 def test_chunk_matrix_matches_pairwise_cosine() -> None:
     rng = random.Random(118)
     pairs = {
         f"file_{index}.py": [
-            (f"chunk {index}.{chunk}", tuple(rng.uniform(-1, 1) for _ in range(16)))
+            (
+                f"chunk {index}.{chunk}",
+                tuple(rng.uniform(-1, 1) for _ in range(16)),
+            )
             for chunk in range(rng.randint(1, 5))
         ]
         for index in range(30)
@@ -173,7 +197,10 @@ def test_chunk_matrix_matches_pairwise_cosine() -> None:
     expected = {}
     for path, chunks in pairs.items():
         score, text = max(
-            ((cosine_similarity(query, vector), text) for text, vector in chunks),
+            (
+                (cosine_similarity(query, vector), text)
+                for text, vector in chunks
+            ),
             key=lambda item: item[0],
         )
         if score > 0:
@@ -213,9 +240,9 @@ def test_search_vectors_are_cached_and_refreshed_on_save() -> None:
     assert first is again
     assert len(first) == 3
     assert first.matrix.dtype == np.float32
-    assert store.get_search_documents("analysis-a") == store.get_search_documents(
+    assert store.get_search_documents(
         "analysis-a"
-    )
+    ) == store.get_search_documents("analysis-a")
 
     _completed(store, "analysis-a", _files(5))
 

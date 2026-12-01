@@ -47,7 +47,8 @@ _TABLES = (
 
 
 def _one_of(column: str, literal: object, *, nullable: bool = False) -> str:
-    """Return a CHECK expression limiting `column` to the values of `literal`."""
+    """Return a CHECK expression limiting `column` to the values of
+    `literal`."""
     values = ", ".join(f"'{value}'" for value in get_args(literal))
     check = f"{column} IN ({values})"
     if nullable:
@@ -85,8 +86,10 @@ CREATE TABLE IF NOT EXISTS analyses (
     error_code TEXT,
     error_message TEXT,
     error_hint TEXT,
-    semantic_status TEXT {_one_of("semantic_status", SemanticStatus, nullable=True)},
-    semantic_chunks INTEGER NOT NULL DEFAULT 0 {_non_negative("semantic_chunks")}
+    semantic_status TEXT {_one_of("semantic_status", SemanticStatus,
+        nullable=True)},
+    semantic_chunks INTEGER NOT NULL DEFAULT 0
+        {_non_negative("semantic_chunks")}
 ){table_options};
 
 CREATE TABLE IF NOT EXISTS files (
@@ -208,8 +211,10 @@ CREATE TABLE IF NOT EXISTS ai_usage (
     output_tokens INTEGER NOT NULL DEFAULT 0 {_non_negative("output_tokens")},
     cache_hits INTEGER NOT NULL DEFAULT 0 {_non_negative("cache_hits")},
     cache_misses INTEGER NOT NULL DEFAULT 0 {_non_negative("cache_misses")},
-    validation_failures INTEGER NOT NULL DEFAULT 0 {_non_negative("validation_failures")},
-    provider_failures INTEGER NOT NULL DEFAULT 0 {_non_negative("provider_failures")},
+    validation_failures INTEGER NOT NULL DEFAULT 0
+        {_non_negative("validation_failures")},
+    provider_failures INTEGER NOT NULL DEFAULT 0
+        {_non_negative("provider_failures")},
     latency_ms INTEGER NOT NULL DEFAULT 0 {_non_negative("latency_ms")}
 ){table_options};
 
@@ -217,7 +222,8 @@ CREATE INDEX IF NOT EXISTS idx_analyses_repo_sha ON analyses(repo, sha);
 CREATE INDEX IF NOT EXISTS idx_files_analysis_id ON files(analysis_id);
 CREATE INDEX IF NOT EXISTS idx_symbols_file_id ON symbols(file_id);
 CREATE INDEX IF NOT EXISTS idx_imports_file_id ON imports(file_id);
-CREATE INDEX IF NOT EXISTS idx_imports_target_file_id ON imports(target_file_id);
+CREATE INDEX IF NOT EXISTS idx_imports_target_file_id
+    ON imports(target_file_id);
 CREATE INDEX IF NOT EXISTS idx_comments_file_id ON comments(file_id);
 CREATE INDEX IF NOT EXISTS idx_members_file_id ON members(file_id);
 CREATE INDEX IF NOT EXISTS idx_embeddings_file_id ON embeddings(file_id);

@@ -32,7 +32,9 @@ def _create_seeded_client() -> tuple[TestClient, SqliteGraphStore]:
                     path="manage.py",
                     parsed=True,
                     line_count=24,
-                    symbols=(SymbolRecord(name="main", kind="function", line=9),),
+                    symbols=(
+                        SymbolRecord(name="main", kind="function", line=9),
+                    ),
                     imports=(
                         ImportRecord(
                             raw_name="click",
@@ -111,7 +113,11 @@ def test_get_graph_matches_frontend_contract() -> None:
     assert body["modules"] == [
         {"id": ".", "name": "(root)", "filePaths": ["manage.py"]},
         {"id": "app/auth", "name": "auth", "filePaths": ["app/auth/views.py"]},
-        {"id": "app/utils", "name": "utils", "filePaths": ["app/utils/broken.py"]},
+        {
+            "id": "app/utils",
+            "name": "utils",
+            "filePaths": ["app/utils/broken.py"],
+        },
     ]
     assert body["files"] == [
         {"path": "manage.py", "module": ".", "parsed": True, "lineCount": 24},
@@ -145,7 +151,8 @@ def test_get_file_detail_matches_frontend_contract() -> None:
     assert body["lineCount"] == 68
     assert (
         body["sourceUrl"]
-        == "https://github.com/repolens-demo/flask-auth/blob/3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py"
+        == "https://github.com/repolens-demo/flask-auth/blob/"
+        "3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py"
     )
     assert body["importedBy"] == ["manage.py"]
     assert body["symbols"] == [
@@ -153,13 +160,19 @@ def test_get_file_detail_matches_frontend_contract() -> None:
             "name": "auth_bp",
             "kind": "variable",
             "line": 7,
-            "sourceUrl": "https://github.com/repolens-demo/flask-auth/blob/3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py#L7",
+            "sourceUrl": (
+                "https://github.com/repolens-demo/flask-auth/blob/"
+                "3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py#L7"
+            ),
         },
         {
             "name": "login",
             "kind": "function",
             "line": 11,
-            "sourceUrl": "https://github.com/repolens-demo/flask-auth/blob/3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py#L11",
+            "sourceUrl": (
+                "https://github.com/repolens-demo/flask-auth/blob/"
+                "3f9c2a1e7b4d8c6f0a5e2b9d1c4f7a8e6b3d0c2f/app/auth/views.py#L11"
+            ),
         },
     ]
     assert body["imports"] == [
